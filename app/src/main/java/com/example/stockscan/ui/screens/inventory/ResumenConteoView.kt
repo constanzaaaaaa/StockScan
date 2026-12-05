@@ -41,6 +41,8 @@ fun ResumenConteoView(navController: NavController, viewModel: StockScanViewMode
                     navController.irA(Destinos.Inicio.ruta)
             }
         }, habilitado = !e.guardando && e.inventarioListo)
-        Accion("Volver al conteo", { navController.irA(Destinos.Conteo.ruta) })
+        Accion("Volver al conteo", {
+            if (viewModel.reabrirConteo()) navController.irA(Destinos.Conteo.ruta)
+        }, habilitado = !e.guardando)
     }
 }

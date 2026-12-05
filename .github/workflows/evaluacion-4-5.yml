@@ -55,6 +55,9 @@ jobs:
           arch: x86_64
           disable-animations: true
           script: ./gradlew -PstockscanSdk=$STOCKSCAN_SDK connectedDebugAndroidTest
+      - name: Control de cobertura de lógica (mínimo 80%)
+        if: always()
+        run: python3 scripts/cobertura_logica.py app/build/reports
       - uses: actions/upload-artifact@v4
         if: always()
         with:

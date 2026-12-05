@@ -3,6 +3,10 @@ package com.example.stockscan
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertExists
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.navigation.compose.rememberNavController
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -61,6 +65,17 @@ class AuthScreensComposeTest {
         compose.onNodeWithText("Olvidé mi contraseña").assertExists()
     }
 
+    @Test fun loginVacioMuestraErroresDeAmbosCampos() {
+        val inventario = StockScanViewModel(InventarioFake())
+        val auth = AuthViewModel(CuentasFake())
+        compose.setContent {
+            MaterialTheme { LoginView(rememberNavController(), inventario, auth) }
+        }
+        compose.onNodeWithText("Ingresar").performScrollTo().performClick()
+        compose.onNodeWithText("Ingresa tu usuario o correo").assertExists()
+        compose.onNodeWithText("Ingresa tu contraseña").assertExists()
+    }
+
     @Test fun registroMuestraValidacionesYAsignaOperadorPorDefecto() {
         val inventario = StockScanViewModel(InventarioFake())
         val auth = AuthViewModel(CuentasFake())
@@ -79,6 +94,11 @@ class AuthScreensComposeTest {
         compose.onNodeWithText(
             "Las cuentas nuevas comienzan como Operador. Los perfiles Bodega, Gerencia y Traslados no se pueden elegir durante el registro."
         ).assertExists()
-        compose.onNodeWithText("Crear cuenta").assertExists()
+        compose.onNode(hasText("Crear cuenta") and hasClickAction()).performScrollTo().performClick()
+        compose.onNodeWithText("El nombre debe tener al menos 3 caracteres").assertExists()
+        compose.onNodeWithText("El usuario debe tener entre 4 y 24 caracteres válidos").assertExists()
+        compose.onNodeWithText("Ingresa un correo válido").assertExists()
+        compose.onNodeWithText("La contraseña debe tener al menos 8 caracteres").assertExists()
+        compose.onNodeWithText("Las contraseñas no coinciden").assertExists()
     }
 }

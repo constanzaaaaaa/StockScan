@@ -6,6 +6,8 @@ import com.example.stockscan.ui.components.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -22,6 +24,7 @@ fun AlertasView(navController: NavController, viewModel: StockScanViewModel) {
     var productoId by remember { mutableStateOf("P-001") }
     var motivo by remember { mutableStateOf("") }
     var intento by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val errorMotivo = InventarioReglas.errorMotivoReposicion(motivo).takeIf { intento }
     var filtro by remember { mutableStateOf("Activas") }
     var tipo by remember { mutableStateOf("Todos") }
@@ -73,8 +76,13 @@ fun AlertasView(navController: NavController, viewModel: StockScanViewModel) {
             if (InventarioReglas.errorMotivoReposicion(motivo) == null &&
                 e.productos.any { it.codigoInterno == productoId } &&
                 viewModel.declararReposicion(productoId, motivo)) {
-                motivo = ""
-                intento = false
+                scope.launch {
+                    val estado = viewModel.uiState.first { !it.guardando }
+                    if (estado.mensaje == "Reposición declarada (no suma stock)") {
+                        motivo = ""
+                        intento = false
+                    }
+                }
             }
         }, habilitado = !e.guardando && e.inventarioListo)
         Tarjeta("Aviso", "Declarar una reposición no aumenta las existencias.")

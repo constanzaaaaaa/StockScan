@@ -92,6 +92,10 @@ Los datos de demostración se insertan una sola vez cuando la base de datos est�
 - Al confirmar, descuenta unidades del origen, las suma al destino y registra dos movimientos vinculados por un identificador `TR-####`. El historial de traslados se consulta en la misma pantalla y también se puede buscar por identificador o motivo en Historial.
 - El traslado se guarda como una única actualización del inventario mediante Repository: Room en modo local o el endpoint existente `PUT /api/inventario` cuando el servidor está disponible. No se agrega una tabla ni un endpoint nuevo.
 
+## Validación visual y navegación
+
+Los formularios muestran errores debajo del campo correspondiente e iconos de estado. Las reglas están en `ValidacionCuenta`, `ValidacionTraslado`, `InventarioReglas` y `FormularioProductoModel`; las pantallas Compose las consultan y los ViewModel verifican las operaciones. NavHost utiliza transiciones de entrada/salida y retorno; los mensajes y estados de guardado se animan. La navegación después de crear/editar/eliminar productos, movimientos y conteo espera la confirmación de persistencia.
+
 ## Alcance y limitaciones
 
 - El servidor es la fuente de verdad cuando ambos modos están disponibles. Si no se puede conectar al inicio, la app usa el inventario local Room **independiente**, sin subir ni mezclar datos al servidor automáticamente.
@@ -193,7 +197,13 @@ Para ejecutar las pruebas instrumentadas de Room en un emulador iniciado:
 ./gradlew connectedDebugAndroidTest
 ```
 
-Abrir el informe de cobertura generado en `app/build/reports/` y comprobar el porcentaje del código lógico (modelo, ViewModel y Repository). Las pruebas incluyen reglas de stock, formularios, conteo, permisos, alertas, CRUD, rechazo de guardado y Retrofit con MockWebServer. No se declara un 80% sin ejecutar y medir.
+Abrir el informe de cobertura generado en `app/build/reports/` y comprobar el porcentaje del código lógico. El control automático usa las cuatro capas completas `model`, `viewmodel`, `repository` y `remote`, sin excluir clases individuales. Ejecutar con Python 3:
+
+```bash
+python3 scripts/cobertura_logica.py app/build/reports
+```
+
+Si hay varios XML compatibles, indicar directamente el XML de JaCoCo de la prueba unitaria debug. GitHub Actions ejecuta este control y señala el incumplimiento del 80%; el informe sigue siendo necesario para acreditar el requisito. El alcance de capas lógicas debe concordar con la interpretación docente. Las pruebas incluyen reglas de stock, formularios, conteo, permisos, alertas, CRUD, rechazo de guardado y Retrofit con MockWebServer. No se declara un 80% sin ejecutar y medir.
 
 Backend: ejecutar `mvn test` dentro de cada servicio.
 

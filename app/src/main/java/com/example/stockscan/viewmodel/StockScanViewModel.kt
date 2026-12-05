@@ -155,6 +155,8 @@ class StockScanViewModel(
                 _uiState.update {
                     conInventario(it, inventario(anterior)).copy(guardando = false,
                         conteo = anterior.conteo,
+                        movimientoCantidad = anterior.movimientoCantidad,
+                        movimientoMotivo = anterior.movimientoMotivo,
                         inventarioListo = !remoto,
                         mensaje = if (remoto) "Guardado remoto no confirmado. Actualiza el inventario para consultar el servidor."
                         else "No se guardaron los cambios locales.")
@@ -292,6 +294,14 @@ class StockScanViewModel(
         val c = e.conteo ?: return false
         if (c.contados.size != e.productos.size) { aviso("Debes contar los ${e.productos.size} productos antes de cerrar"); return false }
         _uiState.update { it.copy(conteo = c.copy(enRevision = true), mensaje = null) }
+        return true
+    }
+    /** Permite corregir las cantidades al regresar desde el resumen, sin tocar el stock. */
+    fun reabrirConteo(): Boolean {
+        val e = _uiState.value
+        val c = e.conteo ?: return false
+        if (e.guardando || !c.enRevision || e.perfil != Perfil.OPERADOR) return false
+        _uiState.update { it.copy(conteo = c.copy(enRevision = false), mensaje = null) }
         return true
     }
     /** Descarta la sesión temporal sin modificar las existencias. */

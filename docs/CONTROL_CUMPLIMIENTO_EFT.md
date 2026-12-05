@@ -74,3 +74,5 @@
 - En el commit de la funcionalidad de traslados se agregó el perfil ET-001, una pantalla de traslados, validación en ViewModel y pruebas unitarias para traslado válido, permisos, origen/destino, stock insuficiente y fallo de persistencia. El resultado de CI se debe comprobar antes de considerar esos tests aprobados.
 
 - Revisión de interfaz: se añadieron reglas puras de validación y pruebas JUnit, iconos y mensajes por campo, transiciones Compose y confirmación de persistencia antes de navegar. No se ha medido la cobertura de estos cambios ni certificado su ejecución.
+
+- Se añadieron pruebas unitarias de las reglas de campos y de reintento de REST Countries, pruebas Compose de errores de acceso/registro y un control reproducible de cobertura de líneas de las cuatro capas lógicas (model, viewmodel, repository, remote) con umbral 80%. La medición nueva queda pendiente; no se declara porcentaje ni resultado aprobado.

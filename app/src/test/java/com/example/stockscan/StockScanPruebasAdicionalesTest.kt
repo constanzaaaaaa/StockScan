@@ -211,6 +211,52 @@ class StockScanPruebasAdicionalesTest {
     }
 
     @Test
+    fun paisExternoConErrorPermiteReintentarSinCambiarInventario() {
+        var consultas = 0
+        val pais = PaisExterno(NombrePais("Chile", "Republic of Chile"), listOf("Santiago"),
+            "Americas", "South America", 19000000L, "CL")
+        val externo = RestCountriesRepository(object : RestCountriesApi {
+            override suspend fun buscar(nombre: String, fullText: Boolean, campos: String): List<PaisExterno> {
+                if (consultas++ == 0) throw IOException("Sin red")
+                return listOf(pais)
+            }
+        })
+        val repo = Memoria()
+        val vm = StockScanViewModel(repo, externo)
+        dispatcher.scheduler.runCurrent()
+        vm.cargarPaisContexto()
+        dispatcher.scheduler.runCurrent()
+        assertNotNull(vm.paisContexto.value.error)
+        assertFalse(vm.paisContexto.value.cargando)
+        assertNull(vm.paisContexto.value.pais)
+        vm.cargarPaisContexto(recargar = true)
+        dispatcher.scheduler.runCurrent()
+        assertEquals(pais, vm.paisContexto.value.pais)
+        assertNull(vm.paisContexto.value.error)
+        vm.cargarPaisContexto()
+        dispatcher.scheduler.runCurrent()
+        assertEquals(2, consultas)
+        assertEquals(0, repo.escrituras)
+    }
+
+    @Test
+    fun reabreConteoYPermiteCorregirSinGuardar() {
+        val repo = Memoria()
+        val vm = crear(repo)
+        operador(vm)
+        assertFalse(vm.reabrirConteo())
+        assertTrue(vm.iniciarConteo())
+        assertFalse(vm.reabrirConteo())
+        demo.productos.forEach { vm.fijarCantidad(it.codigoInterno, "1") }
+        assertTrue(vm.revisarConteo())
+        assertTrue(vm.reabrirConteo())
+        assertFalse(vm.uiState.value.conteo!!.enRevision)
+        vm.fijarCantidad("P-001", "2")
+        assertEquals(2, vm.uiState.value.conteo!!.contados["P-001"])
+        assertEquals(0, repo.escrituras)
+    }
+
+    @Test
     fun recargaRemotaYGuardadoSinCambios() = runTest(dispatcher) {
         val actualizado = demo.copy(
             existencias = demo.existencias.map {
