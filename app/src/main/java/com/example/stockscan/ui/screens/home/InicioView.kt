@@ -11,10 +11,11 @@ import androidx.navigation.NavController
 import com.example.stockscan.model.Perfil
 import com.example.stockscan.navigation.Destinos
 import com.example.stockscan.viewmodel.StockScanViewModel
+import com.example.stockscan.viewmodel.AuthViewModel
 
 /** Construye el panel principal usando el estado del ViewModel y las rutas de Destinos. */
 @Composable
-fun InicioView(navController: NavController, viewModel: StockScanViewModel) {
+fun InicioView(navController: NavController, viewModel: StockScanViewModel, authViewModel: AuthViewModel) {
     val e by viewModel.uiState.collectAsStateWithLifecycle()
     Pantalla(navController, viewModel, "StockScan") {
         Seccion("Tu inventario · ${e.tiendaActual()?.nombre ?: "Tienda pendiente"}")
@@ -49,8 +50,10 @@ fun InicioView(navController: NavController, viewModel: StockScanViewModel) {
             ultimos.forEach { m -> Tarjeta("${m.tipo.titulo} · ${m.productoId}",
                 "${m.anterior} → ${m.nuevo} u. · ${m.usuario} · ${m.fechaUtc} UTC") }
         }
+        Accion("Mi perfil", { navController.irA(Destinos.PerfilUsuario.ruta) })
         Accion("Cambiar tienda", { navController.irA(Destinos.Tiendas.ruta) })
         Accion("Cerrar sesión", {
+            authViewModel.cerrarSesion()
             viewModel.cerrarSesion()
             navController.navigate(Destinos.Login.ruta) { popUpTo(0) }
         })

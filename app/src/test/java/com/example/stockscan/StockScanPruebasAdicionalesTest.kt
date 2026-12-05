@@ -61,8 +61,7 @@ class StockScanPruebasAdicionalesTest {
     }
 
     private fun operador(vm: StockScanViewModel) {
-        vm.onClaveChange("Demo-2026")
-        assertTrue(vm.ingresar())
+        vm.establecerSesion(Perfil.OPERADOR, "OP-007", "Operador de prueba")
         assertTrue(vm.seleccionarTienda("T-01"))
         vm.seleccionarProducto("P-001")
     }
@@ -73,8 +72,7 @@ class StockScanPruebasAdicionalesTest {
         val vm = crear(repo)
         assertFalse(vm.uiState.value.inventarioListo)
         assertEquals("Sin conexión", vm.uiState.value.persistencia)
-        assertFalse(vm.ingresar())
-
+        
         repo.errorCarga = false
         vm.recargarInventario()
         dispatcher.scheduler.runCurrent()
@@ -164,20 +162,18 @@ class StockScanPruebasAdicionalesTest {
     }
 
     @Test
-    fun usuarioIncorrectoYEstadoTemporal() {
+    fun mensajesYEstadoTemporalSeLimpianAlCerrarSesion() {
         val vm = crear(Memoria())
-        vm.onUsuarioChange("incorrecto")
-        vm.onClaveChange("Demo-2026")
-        assertFalse(vm.ingresar())
+        operador(vm)
+        vm.codigoEscaneado("999")
         assertNotNull(vm.uiState.value.mensaje)
-
         vm.limpiarMensaje()
         assertNull(vm.uiState.value.mensaje)
         vm.onFiltroHistorial("Entrada")
         assertEquals("Entrada", vm.uiState.value.filtroHistorial)
-
         vm.cerrarSesion()
         assertEquals("", vm.uiState.value.filtroHistorial)
+        assertEquals("", vm.uiState.value.nombreUsuario)
     }
 
     @Test

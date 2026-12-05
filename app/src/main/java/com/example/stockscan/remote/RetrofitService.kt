@@ -44,15 +44,25 @@ object RetrofitService {
             .connectTimeout(4, TimeUnit.SECONDS)
             .readTimeout(8, TimeUnit.SECONDS)
             .callTimeout(12, TimeUnit.SECONDS)
-        if (externo) cliente.addInterceptor { cadena ->
-            cadena.proceed(cadena.request().newBuilder()
-                .header("User-Agent", "StockScan/1.0 (https://github.com/constanzaaaaaa/StockScan)").build())
+        if (externo) {
+            cliente.addInterceptor { cadena ->
+                cadena.proceed(cadena.request().newBuilder()
+                    .header("User-Agent", "StockScan/1.0 (https://github.com/constanzaaaaaa/StockScan)").build())
+            }
+        } else {
+            cliente.addInterceptor { cadena ->
+                val solicitud = cadena.request().newBuilder().apply {
+                    SesionActiva.token?.let { header("Authorization", "Bearer $it") }
+                }.build()
+                cadena.proceed(solicitud)
+            }
         }
         return Retrofit.Builder().baseUrl(url).client(cliente.build())
             .addConverterFactory(GsonConverterFactory.create()).build()
     }
 
     val inventario: InventarioApi by lazy { crear(com.example.stockscan.BuildConfig.INVENTARIO_URL).create(InventarioApi::class.java) }
+    val auth: AuthApi by lazy { crear(com.example.stockscan.BuildConfig.INVENTARIO_URL).create(AuthApi::class.java) }
     val reportes: ReportesApi by lazy { crear(com.example.stockscan.BuildConfig.REPORTES_URL).create(ReportesApi::class.java) }
     val externo: CatalogoExternoApi by lazy {
         crear("https://world.openfoodfacts.org/", true).create(CatalogoExternoApi::class.java)

@@ -41,9 +41,7 @@ class TrasladoViewModelTest {
         repository = Memoria()
         viewModel = StockScanViewModel(repository)
         dispatcher.scheduler.runCurrent()
-        viewModel.seleccionarPerfil(Perfil.TRASLADOS)
-        viewModel.onClaveChange("Demo-2026")
-        assertTrue(viewModel.ingresar())
+        viewModel.establecerSesion(Perfil.TRASLADOS, "ET-001", "Encargado de traslados")
     }
 
     @After
@@ -110,7 +108,7 @@ class TrasladoViewModelTest {
 
     @Test
     fun soloElPerfilDeTrasladosPuedeRegistrar() {
-        viewModel.seleccionarPerfil(Perfil.OPERADOR)
+        viewModel.establecerSesion(Perfil.OPERADOR, "OP-007", "Operador de prueba")
         prepararTraslado()
         assertEquals("Acción exclusiva del encargado de traslados", viewModel.errorTraslado())
         assertFalse(viewModel.registrarTraslado())

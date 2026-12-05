@@ -75,7 +75,7 @@ fun Pantalla(
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(titulo, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                        Text("${e.perfil.descripcion} · ${e.usuario}", fontSize = 12.sp, color = Color.White)
+                        Text("${if (e.nombreUsuario.isBlank()) e.perfil.descripcion else e.nombreUsuario} · ${e.perfil.descripcion} · ${e.usuario}", fontSize = 12.sp, color = Color.White)
                     }
                     TextButton(onClick = { navController.irA(Destinos.Tiendas.ruta) }) {
                         Text(e.tiendaId ?: "Tienda", color = Color.White)

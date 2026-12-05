@@ -25,6 +25,9 @@ import com.example.stockscan.ui.screens.splash.SplashStockScanView
 import com.example.stockscan.ui.theme.StockScanTheme
 import com.example.stockscan.viewmodel.StockScanViewModel
 import com.example.stockscan.viewmodel.StockScanViewModelFactory
+import com.example.stockscan.viewmodel.AuthViewModel
+import com.example.stockscan.viewmodel.AuthViewModelFactory
+import com.example.stockscan.repository.AuthRepository
 import kotlinx.coroutines.delay
 
 /** Inicializa la base local y comparte el ViewModel con todas las pantallas. */
@@ -40,6 +43,8 @@ class MainActivity : ComponentActivity() {
         val repository = RemotoStockScanRepository(RetrofitService.inventario, RoomStockScanRepository(database))
         val factory = StockScanViewModelFactory(repository)
         val viewModel = ViewModelProvider(this, factory)[StockScanViewModel::class.java]
+        val authFactory = AuthViewModelFactory(AuthRepository(RetrofitService.auth))
+        val authViewModel = ViewModelProvider(this, authFactory)[AuthViewModel::class.java]
 
         setContent {
 
@@ -59,7 +64,7 @@ class MainActivity : ComponentActivity() {
                     SplashStockScanView()
                 } else {
                     Surface(modifier = Modifier.fillMaxSize()) {
-                        StockScanNavHost(viewModel)
+                        StockScanNavHost(viewModel, authViewModel)
                     }
                 }
             }

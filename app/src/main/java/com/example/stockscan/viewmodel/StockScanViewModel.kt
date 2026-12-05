@@ -132,31 +132,23 @@ class StockScanViewModel(
     private fun aviso(mensaje: String) { _uiState.update { it.copy(mensaje = mensaje) } }
     /** Quita el mensaje temporal después de que el usuario lo cierre. */
     fun limpiarMensaje() { _uiState.update { it.copy(mensaje = null) } }
-    /** Cambia el rol de demostración y prepara su usuario ficticio. */
-    fun seleccionarPerfil(perfil: Perfil) { _uiState.update { it.copy(
-        perfil = perfil, usuario = perfil.codigo, clave = "", mensaje = null,
-        trasladoOrigenId = null, trasladoDestinoId = null, trasladoProductoId = null, trasladoCantidad = ""
-    ) } }
-    /** Actualiza el usuario escrito en LoginView. */
-    fun onUsuarioChange(s: String) { _uiState.update { it.copy(usuario = s, mensaje = null) } }
-    /** Actualiza la clave escrita en LoginView. */
-    fun onClaveChange(s: String) { _uiState.update { it.copy(clave = s, mensaje = null) } }
-
-
-
-
-    /** Valida las credenciales de prueba*/
-    fun ingresar(): Boolean {
-        if (!disponible()) return false
-        val e = _uiState.value
-        val valido = e.usuario.trim() == e.perfil.codigo && e.clave == "Demo-2026"
-        if (!valido) aviso("Usuario o clave ficticia incorrectos")
-        return valido
+    /** Establece la sesión devuelta por el backend; el rol nunca se selecciona desde la interfaz. */
+    fun establecerSesion(perfil: Perfil, usuario: String, nombre: String) {
+        _uiState.update { it.copy(
+            perfil = perfil, usuario = usuario, nombreUsuario = nombre, clave = "", mensaje = null,
+            trasladoOrigenId = null, trasladoDestinoId = null, trasladoProductoId = null, trasladoCantidad = ""
+        ) }
     }
+
+    /** Refleja el nombre actualizado desde Mi perfil sin alterar el rol de la sesión. */
+    fun actualizarNombreUsuario(nombre: String) {
+        _uiState.update { it.copy(nombreUsuario = nombre) }
+    }
+
     /** Restablece sesión, selección y formularios antes de volver al login. */
     fun cerrarSesion() {
         _uiState.update { it.copy(perfil = Perfil.OPERADOR, usuario = Perfil.OPERADOR.codigo,
-            clave = "", tiendaId = null, productoId = null, busqueda = "", codigoManual = "",
+            nombreUsuario = "", clave = "", tiendaId = null, productoId = null, busqueda = "", codigoManual = "",
             mensaje = null, conteo = null, movimientoTipo = TipoMovimiento.ENTRADA,
             movimientoCantidad = "", movimientoMotivo = "", filtroHistorial = "",
             trasladoOrigenId = null, trasladoDestinoId = null, trasladoProductoId = null, trasladoCantidad = "") }

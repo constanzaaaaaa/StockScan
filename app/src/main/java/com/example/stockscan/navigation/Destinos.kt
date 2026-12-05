@@ -6,6 +6,9 @@ package com.example.stockscan.navigation
 /** Cada objeto representa una ruta única usada por NavHost y NavController. */
 sealed class Destinos(val ruta: String) {
     object Login: Destinos("login")
+    object Registro: Destinos("registro")
+    object Recuperacion: Destinos("recuperacion")
+    object PerfilUsuario: Destinos("perfil_usuario")
     object Tiendas: Destinos("tiendas")
     object Inicio: Destinos("inicio")
     object Escanear: Destinos("escanear")

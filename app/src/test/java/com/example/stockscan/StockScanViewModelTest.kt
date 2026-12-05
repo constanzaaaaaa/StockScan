@@ -32,8 +32,7 @@ class StockScanViewModelTest {
     }
     @After fun terminar() { Dispatchers.resetMain() }
     private fun operador() {
-        vm.onClaveChange("Demo-2026")
-        assertTrue(vm.ingresar())
+        vm.establecerSesion(Perfil.OPERADOR, "OP-007", "Operador de prueba")
         assertTrue(vm.seleccionarTienda("T-01"))
         vm.seleccionarProducto("P-001")
     }
@@ -126,7 +125,6 @@ class StockScanViewModelTest {
         assertNotNull(vm.uiState.value.conteo)
     }
     @Test fun busquedaYPermisos() {
-        assertFalse(vm.ingresar())
         operador()
         vm.onCodigoManualChange("20x15")
         assertTrue(vm.buscarCodigo())

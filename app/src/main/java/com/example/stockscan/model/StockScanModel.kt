@@ -90,6 +90,7 @@ object DatosDemo {
 data class StockScanModel(
     val perfil: Perfil = Perfil.OPERADOR,
     val usuario: String = Perfil.OPERADOR.codigo,
+    val nombreUsuario: String = "",
     val clave: String = "",
     val tiendaId: String? = null,
     val productoId: String? = null,
