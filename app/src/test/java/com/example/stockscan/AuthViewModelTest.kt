@@ -13,6 +13,9 @@ import org.junit.After
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
+import java.io.IOException
+import retrofit2.HttpException
+import retrofit2.Response
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AuthViewModelTest {
@@ -24,7 +27,9 @@ class AuthViewModelTest {
         var cuenta = AuthResponse("USR-1", "demo", "Usuario Demo", "demo@example.test", "OPERADOR", "token-1")
         var clave = "ClaveSegura-123"
         var codigo = "123456"
+        var fallo: Exception? = null
         override suspend fun ingresar(identificador: String, clave: String): AuthResponse {
+            fallo?.let { throw it }
             if (identificador != cuenta.username || clave != this.clave) throw IllegalArgumentException("Credenciales incorrectas")
             return cuenta
         }
@@ -95,4 +100,44 @@ class AuthViewModelTest {
         dispatcher.scheduler.runCurrent()
         assertEquals("Nombre Actualizado", vm.uiState.value.sesion?.nombre)
     }
+    @Test fun erroresDeRedYPermisosSeTraducenAMensajesClaros() {
+        repo.fallo = IOException("offline")
+        vm.iniciarSesion("demo", "ClaveSegura-123") {}
+        dispatcher.scheduler.runCurrent()
+        assertEquals("No hay conexión con el servicio de cuentas", vm.uiState.value.error)
+
+        repo.fallo = HttpException(Response.error<AuthResponse>(403,
+            okhttp3.ResponseBody.create(null, "forbidden")))
+        vm.iniciarSesion("demo", "ClaveSegura-123") {}
+        dispatcher.scheduler.runCurrent()
+        assertEquals("Tu perfil no tiene permiso para esta acción", vm.uiState.value.error)
+        assertFalse(vm.uiState.value.cargando)
+    }
+
+    @Test fun recuperacionYPerfilRechazanCamposIncompletos() {
+        vm.solicitarRecuperacion(" ")
+        assertEquals("Ingresa tu usuario o correo", vm.uiState.value.error)
+        vm.restablecerClave("demo", "abc", "ClaveNueva-123", "ClaveNueva-123")
+        assertEquals("El código debe tener 6 dígitos", vm.uiState.value.error)
+        vm.restablecerClave("demo", "123456", "corta", "corta")
+        assertEquals("La nueva contraseña debe tener al menos 8 caracteres", vm.uiState.value.error)
+        vm.restablecerClave("demo", "123456", "ClaveNueva-123", "otra")
+        assertEquals("Las contraseñas no coinciden", vm.uiState.value.error)
+        vm.actualizarPerfil("Nombre", "correo", "", "ClaveNueva-123", "ClaveNueva-123")
+        assertEquals("Ingresa tu contraseña actual", vm.uiState.value.error)
+        vm.actualizarPerfil("Nombre", "correo@example.test", "actual", "ClaveNueva-123", "otra")
+        assertEquals("Las contraseñas nuevas no coinciden", vm.uiState.value.error)
+    }
+
+    @Test fun cerrarSesionLimpiaEstadoInclusoSiFallaElRepositorio() {
+        vm.iniciarSesion("demo", "ClaveSegura-123") {}
+        dispatcher.scheduler.runCurrent()
+        repo.fallo = IOException("offline")
+        vm.cerrarSesion()
+        dispatcher.scheduler.runCurrent()
+        assertFalse(vm.uiState.value.cargando)
+        assertNull(vm.uiState.value.sesion)
+        assertNull(vm.uiState.value.error)
+    }
+
 }
