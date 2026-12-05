@@ -48,6 +48,10 @@ fun Pantalla(
             Triple("Gestión", "⚙", Destinos.Gestion.ruta),
             Triple("Historial", "◷", Destinos.Historial.ruta),
             Triple("Reportes", "⇩", Destinos.Reportes.ruta))
+        Perfil.TRASLADOS -> listOf(
+            Triple("Inicio", "⌂", Destinos.Inicio.ruta),
+            Triple("Traslados", "⇄", Destinos.Traslados.ruta)
+        )
     }
     Scaffold(
         bottomBar = {

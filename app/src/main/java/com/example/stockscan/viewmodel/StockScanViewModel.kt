@@ -95,7 +95,10 @@ class StockScanViewModel(
     }
 
     /** Guarda una operación a la vez; si falla, restaura el inventario y avisa. */
-    private fun aplicarCambio(cambio: (StockScanModel) -> StockScanModel): Boolean {
+    private fun aplicarCambio(
+        cambio: (StockScanModel) -> StockScanModel,
+        alGuardar: () -> Unit = {}
+    ): Boolean {
         if (!disponible()) return false
         val anterior = _uiState.value
         val nuevo = cambio(anterior)
@@ -104,6 +107,7 @@ class StockScanViewModel(
             try {
                 repository.guardarInventario(inventario(nuevo))
                 _uiState.update { it.copy(guardando = false, mensaje = nuevo.mensaje) }
+                alGuardar()
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
             } catch (error: Exception) {
@@ -129,7 +133,10 @@ class StockScanViewModel(
     /** Quita el mensaje temporal después de que el usuario lo cierre. */
     fun limpiarMensaje() { _uiState.update { it.copy(mensaje = null) } }
     /** Cambia el rol de demostración y prepara su usuario ficticio. */
-    fun seleccionarPerfil(perfil: Perfil) { _uiState.update { it.copy(perfil = perfil, usuario = perfil.codigo, clave = "", mensaje = null) } }
+    fun seleccionarPerfil(perfil: Perfil) { _uiState.update { it.copy(
+        perfil = perfil, usuario = perfil.codigo, clave = "", mensaje = null,
+        trasladoOrigenId = null, trasladoDestinoId = null, trasladoProductoId = null, trasladoCantidad = ""
+    ) } }
     /** Actualiza el usuario escrito en LoginView. */
     fun onUsuarioChange(s: String) { _uiState.update { it.copy(usuario = s, mensaje = null) } }
     /** Actualiza la clave escrita en LoginView. */
@@ -151,7 +158,8 @@ class StockScanViewModel(
         _uiState.update { it.copy(perfil = Perfil.OPERADOR, usuario = Perfil.OPERADOR.codigo,
             clave = "", tiendaId = null, productoId = null, busqueda = "", codigoManual = "",
             mensaje = null, conteo = null, movimientoTipo = TipoMovimiento.ENTRADA,
-            movimientoCantidad = "", movimientoMotivo = "", filtroHistorial = "") }
+            movimientoCantidad = "", movimientoMotivo = "", filtroHistorial = "",
+            trasladoOrigenId = null, trasladoDestinoId = null, trasladoProductoId = null, trasladoCantidad = "") }
     }
     /** Acepta solo tiendas habilitadas y reinicia selección de producto y conteo. */
     fun seleccionarTienda(id: String): Boolean {
@@ -338,6 +346,101 @@ class StockScanViewModel(
             existencias = it.existencias.filterNot { x -> x.codigoInterno == id },
             productoId = null, mensaje = "Producto eliminado") }
     }
-    /** Actualiza el texto de búsqueda usado por HistorialView. */
+    /** Selecciona la tienda desde la que saldrán las unidades. */
+    fun onTrasladoOrigenChange(id: String) {
+        _uiState.update { it.copy(
+            trasladoOrigenId = id,
+            trasladoDestinoId = it.trasladoDestinoId?.takeIf { destino -> destino != id },
+            mensaje = null
+        ) }
+    }
+    /** Selecciona la tienda que recibirá las unidades. */
+    fun onTrasladoDestinoChange(id: String) {
+        _uiState.update { it.copy(trasladoDestinoId = id, mensaje = null) }
+    }
+    /** Selecciona el producto que se trasladará. */
+    fun onTrasladoProductoChange(id: String) {
+        _uiState.update { it.copy(trasladoProductoId = id, mensaje = null) }
+    }
+    /** Acepta únicamente cantidades enteras positivas en el formulario. */
+    fun onTrasladoCantidadChange(valor: String) {
+        _uiState.update { it.copy(trasladoCantidad = valor.filter(Char::isDigit), mensaje = null) }
+    }
+
+    /** Explica por qué un traslado no puede confirmarse. */
+    fun errorTraslado(): String? {
+        val e = _uiState.value
+        if (!e.inventarioListo) return "El inventario todavía no está listo"
+        if (e.guardando) return "Espera a que termine el guardado"
+        if (e.perfil != Perfil.TRASLADOS) return "Acción exclusiva del encargado de traslados"
+        val origenId = e.trasladoOrigenId ?: return "Selecciona la tienda de origen"
+        val origen = e.tiendas.firstOrNull { it.id == origenId }
+            ?: return "La tienda de origen no existe"
+        if (!origen.habilitada) return "La tienda de origen está deshabilitada"
+        val destinoId = e.trasladoDestinoId ?: return "Selecciona la tienda de destino"
+        if (origenId == destinoId) return "El origen y el destino deben ser diferentes"
+        val destino = e.tiendas.firstOrNull { it.id == destinoId }
+            ?: return "La tienda de destino no existe"
+        if (!destino.habilitada) return "La tienda de destino está deshabilitada"
+        val productoId = e.trasladoProductoId ?: return "Selecciona un producto"
+        val producto = e.productos.firstOrNull { it.codigoInterno == productoId }
+            ?: return "El producto seleccionado no existe"
+        val cantidad = e.trasladoCantidad.toIntOrNull()
+            ?: return "Ingresa una cantidad entera"
+        if (cantidad <= 0) return "La cantidad debe ser mayor que cero"
+        val stockOrigen = e.stockDe(producto, origen.id)
+        if (cantidad > stockOrigen) return "Stock insuficiente en ${origen.nombre}: hay $stockOrigen unidades"
+        val stockDestino = e.stockDe(producto, destino.id)
+        if (stockDestino.toLong() + cantidad.toLong() > Int.MAX_VALUE.toLong()) {
+            return "La cantidad supera el límite de existencias"
+        }
+        return null
+    }
+
+    /**
+     * Traslada stock entre dos tiendas en una sola escritura del Repository.
+     * Reutiliza los movimientos de salida y entrada para mantener el historial actual y evitar migrar Room.
+     */
+    fun registrarTraslado(): Boolean {
+        if (!disponible()) return false
+        val e = _uiState.value
+        val error = errorTraslado()
+        if (error != null) { aviso(error); return false }
+
+        val origen = e.tiendas.first { it.id == e.trasladoOrigenId }
+        val destino = e.tiendas.first { it.id == e.trasladoDestinoId }
+        val producto = e.productos.first { it.codigoInterno == e.trasladoProductoId }
+        val cantidad = e.trasladoCantidad.toInt()
+        val stockOrigen = e.stockDe(producto, origen.id)
+        val stockDestino = e.stockDe(producto, destino.id)
+        val nuevoOrigen = stockOrigen - cantidad
+        val nuevoDestino = stockDestino + cantidad
+        val primerId = (e.movimientos.maxOfOrNull { it.id } ?: 0) + 1
+        val idTraslado = "TR-${primerId.toString().padStart(4, '0')}"
+        val fecha = ahoraUtc()
+        val salida = Movimiento(
+            primerId, origen.id, producto.codigoInterno, TipoMovimiento.SALIDA,
+            -cantidad, stockOrigen, nuevoOrigen, e.usuario, fecha,
+            "$idTraslado · Traslado: salida a ${destino.nombre}"
+        )
+        val entrada = Movimiento(
+            primerId + 1, destino.id, producto.codigoInterno, TipoMovimiento.ENTRADA,
+            cantidad, stockDestino, nuevoDestino, e.usuario, fecha,
+            "$idTraslado · Traslado: recepción desde ${origen.nombre}"
+        )
+        return aplicarCambio(
+            cambio = { actual -> actual.copy(
+                existencias = cambiarStock(
+                    cambiarStock(actual.existencias, origen.id, producto.codigoInterno, nuevoOrigen),
+                    destino.id, producto.codigoInterno, nuevoDestino
+                ),
+                movimientos = listOf(entrada, salida) + actual.movimientos,
+                mensaje = "Traslado $idTraslado registrado: $cantidad u. de ${origen.nombre} a ${destino.nombre}"
+            ) },
+            alGuardar = { _uiState.update { it.copy(trasladoCantidad = "", trasladoProductoId = null) } }
+        )
+    }
+
+    /** Actualiza el texto de búsqueda usado por HistorialView, incluido el motivo del movimiento. */
     fun onFiltroHistorial(s: String) { _uiState.update { it.copy(filtroHistorial = s) } }
 }

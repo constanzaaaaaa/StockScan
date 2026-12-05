@@ -34,7 +34,7 @@
 | 08 | Animación y transiciones (EFT p.5) | Parcial / verificar | Splash animado y estado guardando. Revisar fluidez de navegación y retroalimentación real. |
 | 09 | Persistencia local Room (EFT IE2.3.1) | Implementado, verificar | AppDatabase, StockScanDAO, RoomStockScanRepository. Probar persistencia y CRUD en modo local tras reinicio. |
 | 10 | Dos recursos nativos (EFT IE2.4.1) | Implementado, verificar | CameraX + ML Kit y Photo Picker con almacenamiento privado. Demostrar ambos, incluidos permisos y resultado visual. |
-| 11 | Cuatro roles diferenciados (EFT p.5) | Falta | Perfil tiene tres: operador, bodega, gerencial. Propuesta pendiente de aprobación: **Administrador de usuarios**, responsable de administrar cuentas, asignar perfiles, habilitar/deshabilitar usuarios y gestionar solicitudes de recuperación; no administra inventario. Implementar navegación y permisos efectivos solo tras confirmar el rol. |
+| 11 | Cuatro roles diferenciados (EFT p.5) | Implementado en demo | Se agregó **Encargado de traslados (ET-001)**, con acceso exclusivo a una pantalla para mover productos entre dos tiendas habilitadas. La selección de perfil sigue siendo de demostración; no equivale a cuentas autenticadas. |
 | 12 | Inicio de sesión funcional (EFT p.5) | Parcial | Login ficticio con contraseña compartida y selector de perfil. Integrar cuentas persistidas, autenticación y rol asignado; no permitir autoasignación de privilegios. |
 | 13 | Registro de usuarios (EFT p.5) | Falta | Formulario, lógica de validación, persistencia y endpoint propio. Probar usuario duplicado e ingreso válido. |
 | 14 | Recuperación de contraseña (EFT p.5) | Falta | Flujo seguro de recuperación, validación y persistencia. No simular éxito sin cambio real; no divulgar claves ni tokens. |
@@ -56,7 +56,8 @@
 ## Orden de trabajo (solo requisitos de las pautas)
 
 - [ ] A. Confirmar que el repositorio puede modificarse dentro del plazo de evaluación. No cambiar ramas entregadas después del límite.
-- [ ] B. Confirmar el cuarto rol propuesto (Administrador de usuarios) y completar cuatro roles con permisos coherentes; implementar registro, inicio de sesión, recuperación y modificación de perfil. Definir datos y endpoints mínimos; integrar en MVVM; validar y probar permisos también en servidor. Evitar reescribir inventario.
+- [x] B1. Incorporar el cuarto perfil de demostración **Encargado de traslados (ET-001)**, con permisos de traslado entre tiendas, validaciones de stock y registro doble en el historial existente.
+- [ ] B2. Completar registro de usuarios, autenticación, recuperación de contraseña y modificación de perfil exigidos por el EFT. El acceso actual sigue siendo una selección de perfiles ficticios.
 - [ ] C. Validación por campo, iconos y mensajes de error; revisar navegación y la confirmación asíncrona de guardado.
 - [ ] D. Aumentar cobertura de Repository/ViewModel/Model/remote. Ejecutar pruebas JUnit, pruebas de Room y errores, comprobar 80% de lógica y conservar informe completo. Añadir ejemplos de Compose según guía docente.
 - [ ] E. Ejecutar app, ambos servicios y todos los flujos CRUD, persistencia local y remota, API externa, cámara y galería, incluyendo datos inválidos.
@@ -69,3 +70,4 @@
 - Se prepararon 10 tests JUnit complementarios para los flujos actuales de ViewModel y Repository. Se incorporan como código de prueba pendiente de validación automática; no se consideran aprobados hasta que GitHub Actions termine correctamente. No equivalen por sí solos a completar el requisito de 80%.
 - El cuarto rol Administrador de usuarios es una propuesta, no una funcionalidad implementada ni aprobada.
 - La revisión no incluye pruebas físicas en emulador/dispositivo ni ejecución propia de ambos servidores en este entorno.
+- En el commit de la funcionalidad de traslados se agregó el perfil ET-001, una pantalla de traslados, validación en ViewModel y pruebas unitarias para traslado válido, permisos, origen/destino, stock insuficiente y fallo de persistencia. El resultado de CI se debe comprobar antes de considerar esos tests aprobados.

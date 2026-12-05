@@ -17,6 +17,7 @@ import com.example.stockscan.ui.screens.inventory.HistorialView
 import com.example.stockscan.ui.screens.inventory.MovimientoView
 import com.example.stockscan.ui.screens.inventory.ResumenConteoView
 import com.example.stockscan.ui.screens.inventory.TiendasView
+import com.example.stockscan.ui.screens.inventory.TrasladosView
 import com.example.stockscan.ui.screens.products.DetalleView
 import com.example.stockscan.ui.screens.products.GestionProductoView
 import com.example.stockscan.ui.screens.products.GestionView
@@ -47,5 +48,6 @@ fun StockScanNavHost(viewModel: StockScanViewModel) {
         composable(Destinos.Gestion.ruta) { GestionView(navController, viewModel) }
         composable(Destinos.GestionProducto.ruta) { GestionProductoView(navController, viewModel) }
         composable(Destinos.Reportes.ruta) { ReportesView(navController, viewModel) }
+        composable(Destinos.Traslados.ruta) { TrasladosView(navController, viewModel) }
     }
 }

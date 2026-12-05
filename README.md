@@ -9,7 +9,7 @@
 1. Clona el repositorio y abre la carpeta **StockScan** en Android Studio.
 2. Deja que Gradle sincronice. Se requiere el SDK configurado por el proyecto y conexión para resolver dependencias AndroidX, Room, CameraX y ML Kit.
 3. Ejecuta el módulo **app** en un teléfono Android con cámara o en un emulador.
-4. Perfiles de prueba: `OP-007` (operador), `EB-001` (bodega), `GE-001` (gerencial); contraseña **`Demo-2026`** para los tres.
+4. Perfiles de prueba: `OP-007` (operador), `EB-001` (bodega), `GE-001` (gerencial) y `ET-001` (encargado de traslados); contraseña **`Demo-2026`** para los cuatro.
 5. Elige una tienda (T-01 Norte, T-02 Centro o T-03 Sur). T-04 Reserva empieza deshabilitada.
 
 ## Estructura de carpetas y flujo
@@ -86,6 +86,12 @@ Los datos de demostración se insertan una sola vez cuando la base de datos est�
 - Accede con `GE-001`; revisa resumen por tiendas, administra estado de tienda, crea/edita catálogo y consulta historial.
 - La pantalla **Reportes** presenta indicadores dentro de la aplicación; no crea ni descarga archivos.
 
+**Encargado de traslados:**
+- Accede con `ET-001`; abre **Traslados**, selecciona una tienda de origen, una tienda de destino, un producto y una cantidad.
+- La aplicación valida que ambas tiendas estén habilitadas, que sean distintas y que exista stock suficiente en el origen.
+- Al confirmar, descuenta unidades del origen, las suma al destino y registra dos movimientos vinculados por un identificador `TR-####`. El historial de traslados se consulta en la misma pantalla y también se puede buscar por identificador o motivo en Historial.
+- El traslado se guarda como una única actualización del inventario mediante Repository: Room en modo local o el endpoint existente `PUT /api/inventario` cuando el servidor está disponible. No se agrega una tabla ni un endpoint nuevo.
+
 ## Alcance y limitaciones
 
 - El servidor es la fuente de verdad cuando ambos modos están disponibles. Si no se puede conectar al inicio, la app usa el inventario local Room **independiente**, sin subir ni mezclar datos al servidor automáticamente.
@@ -151,6 +157,7 @@ Documentación de API externa: https://openfoodfacts.github.io/documentation/doc
 5. Iniciar conteo; registrar cantidades y revisar diferencias. Antes de confirmar el stock no cambia; confirmar y verificar en historial y servidor.
 6. Como bodega EB-001, declarar reposición y resolver alerta; no aumenta stock.
 7. Como gerencia, ir a Reportes, generar reporte y recuperar historial.
+8. Como encargado de traslados ET-001, mover 3 unidades de P-001 desde T-01 (8 u.) a T-02 (36 u.). Verificar que queden 5 y 39 unidades, respectivamente, y que el historial muestre la salida y la recepción con el mismo identificador TR.
 8. Reiniciar el servidor y la app; comprobar datos guardados. Probar rechazo de modificación obsoleta y modo local independiente.
 
 ### Tests y cobertura

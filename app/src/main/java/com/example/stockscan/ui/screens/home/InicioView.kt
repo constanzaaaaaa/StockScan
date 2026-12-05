@@ -38,6 +38,10 @@ fun InicioView(navController: NavController, viewModel: StockScanViewModel) {
                 Accion("Administrar tiendas y productos", { navController.irA(Destinos.Gestion.ruta) })
                 Accion("Reportes", { navController.irA(Destinos.Reportes.ruta) })
             }
+            Perfil.TRASLADOS -> {
+                Accion("Registrar traslado entre tiendas", { navController.irA(Destinos.Traslados.ruta) })
+                Tarjeta("Encargado de traslados", "Mueve productos entre tiendas habilitadas y consulta el historial de transferencias.")
+            }
         }
         val ultimos = e.movimientos.filter { it.tiendaId == e.tiendaId }.take(3)
         if (ultimos.isNotEmpty()) {

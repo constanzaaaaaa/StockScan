@@ -29,7 +29,8 @@ fun HistorialView(navController: NavController, viewModel: StockScanViewModel) {
                 (tipo == "Todos" || it.tipo.titulo == tipo) &&
                 (it.productoId.contains(e.filtroHistorial, ignoreCase = true) ||
                     it.usuario.contains(e.filtroHistorial, ignoreCase = true) ||
-                    it.tipo.titulo.contains(e.filtroHistorial, ignoreCase = true))
+                    it.tipo.titulo.contains(e.filtroHistorial, ignoreCase = true) ||
+                    it.motivo.contains(e.filtroHistorial, ignoreCase = true))
         }
         Seccion("${lista.size} movimientos encontrados")
         if (lista.isEmpty()) Text("Sin movimientos para estos filtros.")

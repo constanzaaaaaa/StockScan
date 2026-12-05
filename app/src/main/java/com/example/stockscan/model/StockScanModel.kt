@@ -11,7 +11,8 @@ import androidx.room.PrimaryKey
 enum class Perfil(val descripcion: String, val codigo: String) {
     OPERADOR("Operador", "OP-007"),
     BODEGA("Encargado de bodega", "EB-001"),
-    GERENCIAL("Gerencial", "GE-001")
+    GERENCIAL("Gerencial", "GE-001"),
+    TRASLADOS("Encargado de traslados", "ET-001")
 }
 
 /** Tipos de operación que modifican o fijan las existencias. */
@@ -106,6 +107,11 @@ data class StockScanModel(
     val movimientoCantidad: String = "",
     val movimientoMotivo: String = "",
     val filtroHistorial: String = "",
+    // Datos temporales del formulario de traslado; se guardan como movimientos existentes.
+    val trasladoOrigenId: String? = null,
+    val trasladoDestinoId: String? = null,
+    val trasladoProductoId: String? = null,
+    val trasladoCantidad: String = "",
     val persistencia: String = "Cargando inventario…",
     val inventarioListo: Boolean = false,
     val guardando: Boolean = false
