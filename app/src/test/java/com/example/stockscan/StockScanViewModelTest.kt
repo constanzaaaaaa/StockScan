@@ -170,10 +170,9 @@ class StockScanViewModelTest {
         vm.fijarCantidad("P-002", "24")
         vm.fijarCantidad("P-003", "40")
         assertTrue(vm.revisarConteo())
-        repo.datos = repo.datos.copy(existencias = repo.datos.existencias.map {
-            if (it.tiendaId == "T-01" && it.codigoInterno == "P-001") it.copy(cantidad = 10) else it
-        })
-        vm.recargarInventario()
+        // Simula una modificación de stock desde otra operación mientras el conteo está abierto.
+        vm.onCantidadMovimiento("2")
+        assertTrue(vm.registrarMovimiento())
         dispatcher.scheduler.runCurrent()
         assertFalse(vm.confirmarConteo())
         assertEquals("El stock cambió durante el conteo; cancela y vuelve a contar", vm.uiState.value.mensaje)
