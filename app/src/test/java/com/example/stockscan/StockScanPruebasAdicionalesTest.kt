@@ -1,0 +1,253 @@
+package com.example.stockscan
+
+import com.example.stockscan.model.*
+import com.example.stockscan.remote.*
+import com.example.stockscan.repository.*
+import com.example.stockscan.viewmodel.StockScanViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Before
+import org.junit.Test
+import org.junit.Assert.*
+import java.io.IOException
+
+/**
+ * Casos complementarios para la lógica actual de evaluacion-4-5.
+ * Se deben ejecutar en Gradle y revisar en JaCoCo; no representan cobertura aprobada por sí solos.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class StockScanPruebasAdicionalesTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val demo = InventarioPersistido(
+        DatosDemo.tiendas, DatosDemo.productos, DatosDemo.existencias, emptyList(), emptyList()
+    )
+
+    private inner class Memoria : StockScanRepository {
+        override val modo = "REMOTO · prueba"
+        var datos = demo
+        var errorCarga = false
+        var errorGuardado = false
+        var escrituras = 0
+
+        override suspend fun cargarInventario(): InventarioPersistido {
+            if (errorCarga) throw IOException("Sin conexión")
+            return datos
+        }
+
+        override suspend fun guardarInventario(datos: InventarioPersistido) {
+            if (errorGuardado) throw IOException("Sin conexión")
+            this.datos = datos
+            escrituras++
+        }
+    }
+
+    @Before
+    fun preparar() {
+        Dispatchers.setMain(dispatcher)
+    }
+
+    @After
+    fun terminar() {
+        Dispatchers.resetMain()
+    }
+
+    private fun crear(repo: Memoria): StockScanViewModel = StockScanViewModel(repo).also {
+        dispatcher.scheduler.runCurrent()
+    }
+
+    private fun operador(vm: StockScanViewModel) {
+        vm.onClaveChange("Demo-2026")
+        assertTrue(vm.ingresar())
+        assertTrue(vm.seleccionarTienda("T-01"))
+        vm.seleccionarProducto("P-001")
+    }
+
+    @Test
+    fun recuperaInventarioTrasFalloInicial() {
+        val repo = Memoria().apply { errorCarga = true }
+        val vm = crear(repo)
+        assertFalse(vm.uiState.value.inventarioListo)
+        assertEquals("Sin conexión", vm.uiState.value.persistencia)
+        assertFalse(vm.ingresar())
+
+        repo.errorCarga = false
+        vm.recargarInventario()
+        dispatcher.scheduler.runCurrent()
+
+        assertTrue(vm.uiState.value.inventarioListo)
+        assertEquals(demo.productos, vm.uiState.value.productos)
+    }
+
+    @Test
+    fun recargaFallidaConservaLosDatosPrevios() {
+        val repo = Memoria()
+        val vm = crear(repo)
+        repo.errorCarga = true
+        vm.recargarInventario()
+        dispatcher.scheduler.runCurrent()
+
+        assertFalse(vm.uiState.value.guardando)
+        assertEquals("No se pudo actualizar el inventario", vm.uiState.value.mensaje)
+        assertEquals(demo.existencias, vm.uiState.value.existencias)
+        assertTrue(vm.uiState.value.inventarioListo)
+    }
+
+    @Test
+    fun guardadoRemotoFallidoRestauraYExigeRecarga() {
+        val repo = Memoria().apply { errorGuardado = true }
+        val vm = crear(repo)
+        operador(vm)
+        vm.onCantidadMovimiento("2")
+
+        assertTrue(vm.registrarMovimiento())
+        assertFalse(vm.registrarMovimiento())
+        dispatcher.scheduler.runCurrent()
+
+        assertFalse(vm.uiState.value.guardando)
+        assertFalse(vm.uiState.value.inventarioListo)
+        assertEquals(8, vm.uiState.value.stockDe(demo.productos.first()))
+        assertTrue(vm.uiState.value.movimientos.isEmpty())
+        assertEquals(0, repo.escrituras)
+
+        repo.errorGuardado = false
+        vm.recargarInventario()
+        dispatcher.scheduler.runCurrent()
+        assertTrue(vm.uiState.value.inventarioListo)
+    }
+
+    @Test
+    fun ajusteExigeMotivoYCalculaPrevia() {
+        val repo = Memoria()
+        val vm = crear(repo)
+        operador(vm)
+        vm.onTipoMovimiento(TipoMovimiento.AJUSTE)
+        assertNull(vm.resultadoMovimiento())
+
+        vm.onCantidadMovimiento("-2")
+        assertEquals(6, vm.resultadoMovimiento())
+        assertFalse(vm.registrarMovimiento())
+        assertEquals("El ajuste necesita un motivo", vm.uiState.value.mensaje)
+
+        vm.onMotivoMovimiento("Corrección física")
+        assertTrue(vm.registrarMovimiento())
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals(
+            6,
+            repo.datos.existencias.first { it.tiendaId == "T-01" && it.codigoInterno == "P-001" }.cantidad
+        )
+        assertEquals("Corrección física", repo.datos.movimientos.single().motivo)
+    }
+
+    @Test
+    fun conteoRechazaNegativosYPermiteLimpiarCantidad() {
+        val vm = crear(Memoria())
+        operador(vm)
+        assertTrue(vm.iniciarConteo())
+
+        vm.fijarCantidad("P-001", "-1")
+        assertTrue(vm.uiState.value.conteo!!.contados.isEmpty())
+        assertEquals(
+            "El conteo debe ser un entero mayor o igual a 0",
+            vm.uiState.value.mensaje
+        )
+
+        vm.fijarCantidad("P-001", "8")
+        assertEquals(8, vm.uiState.value.conteo!!.contados["P-001"])
+        vm.limpiarCantidadConteo("P-001")
+        assertTrue(vm.uiState.value.conteo!!.contados.isEmpty())
+    }
+
+    @Test
+    fun usuarioIncorrectoYEstadoTemporal() {
+        val vm = crear(Memoria())
+        vm.onUsuarioChange("incorrecto")
+        vm.onClaveChange("Demo-2026")
+        assertFalse(vm.ingresar())
+        assertNotNull(vm.uiState.value.mensaje)
+
+        vm.limpiarMensaje()
+        assertNull(vm.uiState.value.mensaje)
+        vm.onFiltroHistorial("Entrada")
+        assertEquals("Entrada", vm.uiState.value.filtroHistorial)
+
+        vm.cerrarSesion()
+        assertEquals("", vm.uiState.value.filtroHistorial)
+    }
+
+    @Test
+    fun reportesYConsultaExternaSeDeleganAlRepositorio() = runTest(dispatcher) {
+        val reporte = ReporteRemoto(1L, "2026-12-05T00:00:00Z", 288, 3, 3)
+        val reportes = ReportesRepository(object : ReportesApi {
+            override suspend fun listar() = listOf(reporte)
+            override suspend fun generar() = reporte
+        })
+        val externo = CatalogoExternoRepository(object : CatalogoExternoApi {
+            override suspend fun buscar(codigo: String, campos: String) =
+                RespuestaExterna(1, ProductoExterno("Alimento", "Marca", "Alimentos"))
+        })
+
+        val vm = StockScanViewModel(Memoria(), externo, reportes)
+        dispatcher.scheduler.runCurrent()
+
+        assertEquals("Alimento", vm.consultarProductoExterno("3017620422003")?.nombre)
+        assertEquals(reporte, vm.generarReporte())
+        assertEquals(listOf(reporte), vm.listarReportes())
+        assertEquals(demo.productos, vm.uiState.value.productos)
+    }
+
+    @Test
+    fun consultaExternaInvalidaNoHacePeticion() = runTest(dispatcher) {
+        val repo = CatalogoExternoRepository(object : CatalogoExternoApi {
+            override suspend fun buscar(codigo: String, campos: String): RespuestaExterna =
+                error("No se debe consultar una entrada inválida")
+        })
+
+        assertTrue(runCatching { repo.buscar("2015") }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { repo.buscar("1234567A") }.exceptionOrNull() is IllegalArgumentException)
+    }
+
+    @Test
+    fun recargaRemotaYGuardadoSinCambios() = runTest(dispatcher) {
+        val actualizado = demo.copy(
+            existencias = demo.existencias.map {
+                if (it.tiendaId == "T-01" && it.codigoInterno == "P-001") it.copy(cantidad = 11) else it
+            }
+        )
+        var lecturas = 0
+        val api = object : InventarioApi {
+            override suspend fun obtener(): InventarioRemoto =
+                if (lecturas++ == 0) InventarioRemoto(1, demo) else InventarioRemoto(2, actualizado)
+
+            override suspend fun guardar(inventario: InventarioRemoto): InventarioRemoto =
+                error("Sin cambios")
+            override suspend fun productos(): List<Producto> = error("No se necesita")
+            override suspend fun crear(cambio: CambioProducto): InventarioRemoto = error("No se necesita")
+            override suspend fun editar(id: String, cambio: CambioProducto): InventarioRemoto =
+                error("No se necesita")
+            override suspend fun eliminar(id: String, version: Long): InventarioRemoto =
+                error("No se necesita")
+        }
+        val local = Memoria()
+        val repo = RemotoStockScanRepository(api, local)
+
+        assertEquals(demo, repo.cargarInventario())
+        assertEquals(actualizado, repo.recargarInventario())
+        repo.guardarInventario(actualizado)
+        assertEquals(2, lecturas)
+        assertEquals(0, local.escrituras)
+    }
+
+    @Test
+    fun modeloSinConteoYStockInexistente() {
+        val estado = StockScanModel(tiendaId = "T-04")
+        assertTrue(estado.diferenciasConteo().isEmpty())
+        assertEquals(0, estado.stockDe(demo.productos.first()))
+        assertNull(InventarioReglas.calcularNuevoStock(-1, TipoMovimiento.ENTRADA, 1))
+    }
+}
