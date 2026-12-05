@@ -22,6 +22,7 @@ data class InventarioPersistido(
 
 /** Abstrae el almacenamiento para poder cambiar Room sin modificar pantallas ni ViewModel. */
 interface StockScanRepository {
+    val modo: String get() = "LOCAL · Room"
     /** Entrega al ViewModel las entidades guardadas en el dispositivo. */
     suspend fun cargarInventario(): InventarioPersistido
     /** Recibe los datos de negocio que deben persistir entre sesiones. */

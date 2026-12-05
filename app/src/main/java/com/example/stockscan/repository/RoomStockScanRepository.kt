@@ -51,6 +51,9 @@ class RoomStockScanRepository(
     /** Guarda el snapshot de negocio dentro de una transacción Room. */
     override suspend fun guardarInventario(datos: InventarioPersistido) {
         database.withTransaction {
+            val ids = datos.productos.map { it.codigoInterno }
+            storage.eliminarExistenciasAusentes(ids)
+            storage.eliminarProductosAusentes(ids)
             // REPLACE actualiza registros existentes y agrega los nuevos.
             // No se vacían las tablas completas en cada cambio de estado.
             if (datos.tiendas.isNotEmpty()) storage.guardarTiendas(datos.tiendas)

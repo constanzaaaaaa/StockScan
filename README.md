@@ -2,7 +2,7 @@
 
 **Proyecto Android Studio en Kotlin y Jetpack Compose**, basado en los ejemplos de clases y en la documentación del caso DSY1105.
 
-> **Estado:** prototipo Android con persistencia local Room mediante Repository. Tiendas, productos, existencias, movimientos y alertas se guardan en el dispositivo. El conteo que está en curso sigue siendo temporal.
+> **Estado:** continuación para las evaluaciones 4 y 5. Android conserva MVVM y Room; se incorporan dos microservicios Spring Boot, Retrofit, consulta externa Open Food Facts y pruebas. Compilación y cobertura pendientes de validar en el entorno Android.
 
 ## Abrir y ejecutar
 
@@ -88,20 +88,99 @@ Los datos de demostración se insertan una sola vez cuando la base de datos est�
 
 ## Alcance y limitaciones
 
-- Room ofrece persistencia **local en el dispositivo**; no hay backend, API REST ni sincronización entre dispositivos.
-- Los perfiles y contraseñas son ficticios para demostración; no representan autenticación de producción.
-- No hay exportación Excel/XLSX ni CSV en esta versión. La pantalla Reportes muestra indicadores dentro de la aplicación.
-- Los datos son ficticios y no representan inventario de una organización real.
-- La cámara requiere prueba en un dispositivo Android; un emulador sin cámara puede no permitir validar ese flujo.
-- El conteo que está en curso es temporal; al cerrar la aplicación se descarta.
+- El servidor es la fuente de verdad cuando ambos modos están disponibles. Si no se puede conectar al inicio, la app usa el inventario local Room **independiente**, sin subir ni mezclar datos al servidor automáticamente.
+- El servidor utiliza datos ficticios; credenciales de demostración, sin autenticación de producción. Los servicios solo escuchan en localhost.
+- Las fotografías continúan en almacenamiento local; no se sincronizan.
+- El conteo es temporal hasta que se confirma. El servidor guarda stock, movimientos y alertas conjuntamente; se usa una versión para rechazar escrituras obsoletas.
+- La API externa solo sugiere datos del formulario; no guarda nada automáticamente. Open Food Facts cubre alimentos, no todo el catálogo.
+- Los reportes remotos se guardan como históricos en una segunda base H2. No se exportan a Excel/CSV.
+- La compilación, ejecución en emulador, cobertura del 80% y APK firmado deben verificarse antes de entregar.
 
 ## Datos de demostración
 
 - T-01: 72 u. inicialmente, T-02: 126 u., T-03: 90 u. ⇒ 288 u. en total.
 - T-04 no tiene stock y comienza deshabilitada.
 - P-001 2015 · P-002 2016 · P-003 2017.
-- Los cambios de inventario se conservan localmente mediante Room.
+- Los cambios se conservan en Spring Boot cuando está conectado, o de forma independiente en Room en modo local.
 
-## Antes de la entrega
+## Evaluaciones 4 y 5 · Grupo 6
 
-Verificar la compilación y probar los flujos en Android Studio y en un dispositivo real. Si el caso académico exige backend, sincronización o exportación, esas funciones deben desarrollarse por separado.
+Integrantes: Valentina Lobos y Constanza (completar apellido y datos según registro oficial).
+
+### Ejecutar los microservicios
+Requisitos: JDK 17 completo, Maven 3.9+, Android Studio con el SDK/Gradle del proyecto.
+
+Abre dos terminales desde la raíz:
+
+```bash
+cd backend/ms-inventario
+mvn spring-boot:run
+```
+
+```bash
+cd backend/ms-reportes
+mvn spring-boot:run
+```
+
+El primero inicia en el puerto 8081 y el segundo en 8082. Ambos tienen H2 persistente en su carpeta `data/`. Las bases se crean al iniciar; inventario se inicializa con el catálogo original una sola vez.
+
+Abre Android Studio, sincroniza y ejecuta en emulador. Retrofit usa `10.0.2.2` (host del emulador). La cabecera de la app muestra REMOTO o LOCAL. Para un teléfono físico por USB, usa `adb reverse tcp:8081 tcp:8081` y `adb reverse tcp:8082 tcp:8082`, y compila con `-PstockscanHost=127.0.0.1`.
+
+### Endpoints
+
+| Método | Endpoint | Servicio | Uso |
+|---|---|---|---|
+| GET | /api/inventario | 8081 | Cargar inventario y versión |
+| PUT | /api/inventario | 8081 | Guardar movimientos, existencias, tiendas y alertas atómicamente |
+| GET | /api/productos | 8081 | Consultar catálogo (la app también recibe catálogo en GET inventario) |
+| POST | /api/productos | 8081 | Crear producto |
+| PUT | /api/productos/{id} | 8081 | Editar producto |
+| DELETE | /api/productos/{id}?version=N | 8081 | Eliminar sin stock ni historial |
+| GET | /api/reportes | 8082 | Recuperar reportes históricos |
+| POST | /api/reportes | 8082 | Generar y guardar reporte desde inventario remoto |
+| GET | https://world.openfoodfacts.org/api/v2/product/{codigo}.json | Open Food Facts | Sugerir nombre, marca y categoría |
+
+Documentación de API externa: https://openfoodfacts.github.io/documentation/docs/Product-Opener/v2/products/get-product-by-code/
+
+### Pruebas de aceptación
+
+1. Iniciar ambos servicios y confirmar etiqueta REMOTO.
+2. Entrar como gerencia GE-001, crear producto sin stock, editarlo y eliminarlo. Reiniciar la app y ver persistencia.
+3. Para Open Food Facts, ingresar un código de alimento de 8 a 14 dígitos (ejemplo: 3017620422003), consultar y validar datos. Se requiere Internet.
+4. Entrar como operador OP-007, seleccionar T-01 y P-001, registrar una entrada de 12: de 8 a 20 en base recién inicializada.
+5. Iniciar conteo; registrar cantidades y revisar diferencias. Antes de confirmar el stock no cambia; confirmar y verificar en historial y servidor.
+6. Como bodega EB-001, declarar reposición y resolver alerta; no aumenta stock.
+7. Como gerencia, ir a Reportes, generar reporte y recuperar historial.
+8. Reiniciar el servidor y la app; comprobar datos guardados. Probar rechazo de modificación obsoleta y modo local independiente.
+
+### Tests y cobertura
+
+En Windows, desde la raíz:
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest :app:createDebugUnitTestCoverageReport
+```
+
+En Linux/macOS:
+
+```bash
+./gradlew :app:testDebugUnitTest :app:createDebugUnitTestCoverageReport
+```
+
+Abrir el informe de cobertura generado en `app/build/reports/` y comprobar el porcentaje del código lógico (modelo, ViewModel y Repository). Las pruebas incluyen reglas de stock, formularios, conteo, permisos, alertas, CRUD, rechazo de guardado y Retrofit con MockWebServer. No se declara un 80% sin ejecutar y medir.
+
+Backend: ejecutar `mvn test` dentro de cada servicio.
+
+### Firma académica y APK
+
+Genera una **llave exclusiva de demostración académica** siguiendo [firma/README.md](firma/README.md). La configuración de Gradle lee la contraseña desde `STOCKSCAN_SIGNING_PASSWORD`; no se sube la llave privada ni su contraseña al repositorio público. El docente puede recibir la llave por un canal privado autorizado.
+
+```powershell
+.\gradlew.bat :app:assembleRelease
+```
+
+APK esperado: `app/build/outputs/apk/release/app-release.apk`. Comprobar con `apksigner verify --verbose --print-certs app-release.apk` y guardar evidencia real del APK y certificado. El APK, la comprobación de firma y las capturas quedan pendientes de la compilación. El flujo de CI genera una llave temporal descartable solo para comprobar el build; no equivale a la llave de entrega.
+
+### Colaboración y defensa
+
+Ver [PLAN_EVALUACION_4_5.md](PLAN_EVALUACION_4_5.md) para tareas sugeridas y guión de defensa. Registrar actividad real de cada integrante en GitHub y Trello; no se inventan commits ni evidencias.

@@ -1,0 +1,47 @@
+name: Validar evaluaciones 4 y 5
+on:
+  workflow_dispatch:
+  push:
+    branches: [evaluacion-4-5]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        servicio: [ms-inventario, ms-reportes]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: mvn -B test
+        working-directory: backend/${{ matrix.servicio }}
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager "platforms;android-37"
+      - name: Crear llave temporal de prueba
+        shell: bash
+        run: |
+          PASSWORD=$(openssl rand -hex 16)
+          echo "::add-mask::$PASSWORD"
+          mkdir -p firma
+          keytool -genkeypair -storetype JKS -keystore firma/stockscan-academica.jks -storepass "$PASSWORD" -keypass "$PASSWORD" -alias stockscan -keyalg RSA -keysize 2048 -validity 365 -dname "CN=StockScan CI Demo,C=CL"
+          echo "STOCKSCAN_SIGNING_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
+      - run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest :app:createDebugUnitTestCoverageReport :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stockscan-evaluacion
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/reports/

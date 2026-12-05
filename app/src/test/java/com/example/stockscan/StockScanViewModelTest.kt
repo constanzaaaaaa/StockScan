@@ -1,0 +1,130 @@
+package com.example.stockscan
+
+import com.example.stockscan.model.*
+import com.example.stockscan.repository.*
+import com.example.stockscan.viewmodel.StockScanViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.*
+import org.junit.*
+import org.junit.Assert.*
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class StockScanViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+    private val repo = Memoria()
+    private lateinit var vm: StockScanViewModel
+    private class Memoria : StockScanRepository {
+        var datos = InventarioPersistido(DatosDemo.tiendas, DatosDemo.productos, DatosDemo.existencias, emptyList(), emptyList())
+        var escrituras = 0
+        var fallar = false
+        override suspend fun cargarInventario() = datos
+        override suspend fun guardarInventario(datos: InventarioPersistido) {
+            if (fallar) error("Sin conexión")
+            this.datos = datos
+            escrituras++
+        }
+    }
+    @Before fun preparar() {
+        Dispatchers.setMain(dispatcher)
+        vm = StockScanViewModel(repo)
+        dispatcher.scheduler.runCurrent()
+    }
+    @After fun terminar() { Dispatchers.resetMain() }
+    private fun operador() {
+        vm.onClaveChange("Demo-2026")
+        assertTrue(vm.ingresar())
+        assertTrue(vm.seleccionarTienda("T-01"))
+        vm.seleccionarProducto("P-001")
+    }
+    @Test fun movimientoPersisteYRechazaSalidaInvalida() {
+        operador()
+        vm.onCantidadMovimiento("12")
+        assertTrue(vm.registrarMovimiento())
+        dispatcher.scheduler.runCurrent()
+        assertEquals(20, repo.datos.existencias.first { it.tiendaId == "T-01" && it.codigoInterno == "P-001" }.cantidad)
+        assertEquals(1, repo.datos.movimientos.size)
+        vm.onTipoMovimiento(TipoMovimiento.SALIDA)
+        vm.onCantidadMovimiento("21")
+        assertFalse(vm.registrarMovimiento())
+        assertEquals(1, repo.escrituras)
+    }
+    @Test fun conteoNoPersisteHastaConfirmar() {
+        operador()
+        assertTrue(vm.iniciarConteo())
+        vm.fijarCantidad("P-001", "6")
+        assertFalse(vm.revisarConteo())
+        assertTrue(vm.leerEnConteo("2015"))
+        vm.fijarCantidad("P-002", "24")
+        vm.fijarCantidad("P-003", "40")
+        assertTrue(vm.revisarConteo())
+        assertEquals(0, repo.escrituras)
+        assertTrue(vm.confirmarConteo())
+        dispatcher.scheduler.runCurrent()
+        assertEquals(7, repo.datos.existencias.first { it.tiendaId == "T-01" && it.codigoInterno == "P-001" }.cantidad)
+        assertEquals(TipoMovimiento.CONTEO, repo.datos.movimientos.single().tipo)
+        assertEquals(TipoAlerta.DESCALCE, repo.datos.alertas.single().tipo)
+    }
+    @Test fun cancelarConteoNoCambiaStock() {
+        operador()
+        vm.iniciarConteo()
+        vm.fijarCantidad("P-001", "0")
+        vm.cancelarConteo()
+        assertNull(vm.uiState.value.conteo)
+        assertEquals(0, repo.escrituras)
+    }
+    @Test fun crudGerencialSinEliminarHistorial() {
+        vm.seleccionarPerfil(Perfil.GERENCIAL)
+        assertFalse(vm.guardarProducto("", "X", "1234", "Test", "", "1"))
+        assertFalse(vm.guardarProducto("", "Nuevo", "2015", "Test", "", "1"))
+        assertTrue(vm.guardarProducto("", "Nuevo", "1234", "Test", "", "1"))
+        dispatcher.scheduler.runCurrent()
+        val id = repo.datos.productos.last().codigoInterno
+        assertTrue(vm.guardarProducto(id, "Editado", "1234", "Test", "", "2"))
+        dispatcher.scheduler.runCurrent()
+        assertEquals("Editado", repo.datos.productos.last().nombre)
+        assertFalse(vm.eliminarProducto("P-001"))
+        assertTrue(vm.eliminarProducto(id))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(3, repo.datos.productos.size)
+        assertTrue(vm.cambiarEstadoTienda("T-04"))
+        dispatcher.scheduler.runCurrent()
+        assertTrue(repo.datos.tiendas.last().habilitada)
+    }
+    @Test fun bodegaGestionaAlertasSinSumarStock() {
+        vm.seleccionarPerfil(Perfil.BODEGA)
+        assertFalse(vm.seleccionarTienda("T-04"))
+        assertTrue(vm.seleccionarTienda("T-01"))
+        assertFalse(vm.declararReposicion("P-001", ""))
+        assertTrue(vm.declararReposicion("P-001", "Pedido"))
+        dispatcher.scheduler.runCurrent()
+        assertEquals(DatosDemo.existencias, repo.datos.existencias)
+        vm.resolverAlerta(repo.datos.alertas.single().id)
+        dispatcher.scheduler.runCurrent()
+        assertTrue(repo.datos.alertas.single().resuelta)
+    }
+    @Test fun falloPersisteSinModificarStock() {
+        operador()
+        repo.fallar = true
+        vm.onCantidadMovimiento("2")
+        assertTrue(vm.registrarMovimiento())
+        dispatcher.scheduler.runCurrent()
+        assertEquals(8, vm.uiState.value.stockDe(DatosDemo.productos.first()))
+        assertFalse(vm.uiState.value.guardando)
+        assertEquals(0, repo.escrituras)
+    }
+    @Test fun busquedaYPermisos() {
+        assertFalse(vm.ingresar())
+        operador()
+        vm.onCodigoManualChange("20x15")
+        assertTrue(vm.buscarCodigo())
+        assertEquals("P-001", vm.uiState.value.productoId)
+        assertFalse(vm.guardarProducto("", "Nuevo", "1234", "Test", "", "1"))
+        vm.codigoEscaneado("999")
+        assertNotNull(vm.uiState.value.mensaje)
+        vm.onBusquedaChange("Taza")
+        assertEquals(1, vm.uiState.value.productosFiltrados().size)
+        vm.cerrarSesion()
+        assertNull(vm.uiState.value.tiendaId)
+    }
+}

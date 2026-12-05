@@ -39,6 +39,12 @@ internal interface StockScanDAO {
     /** Guarda alertas manuales y de auditoría. */
     suspend fun guardarAlertas(lista: List<Alerta>)
 
+    @Query("DELETE FROM productos WHERE codigoInterno NOT IN (:ids)")
+    suspend fun eliminarProductosAusentes(ids: List<String>)
+
+    @Query("DELETE FROM existencias WHERE codigoInterno NOT IN (:ids)")
+    suspend fun eliminarExistenciasAusentes(ids: List<String>)
+
     @Query("SELECT * FROM tiendas ORDER BY id")
     /** Lee las tiendas ordenadas por identificador. */
     suspend fun obtenerTiendas(): List<Tienda>

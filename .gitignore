@@ -13,3 +13,11 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Archivos generados por los microservicios
+backend/**/target/
+backend/**/data/
+
+# Llaves privadas y APKs generados: no publicar la llave en GitHub público.
+firma/*.jks
+*.apk

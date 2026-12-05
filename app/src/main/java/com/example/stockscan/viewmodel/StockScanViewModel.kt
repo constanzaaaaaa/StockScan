@@ -7,7 +7,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.stockscan.repository.InventarioPersistido
@@ -15,14 +14,19 @@ import com.example.stockscan.repository.StockScanRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.update
 
 /** Estado de interfaz de StockScan; los datos de inventario se respaldan mediante Repository + Room. */
-class StockScanViewModel(private val repository: StockScanRepository) : ViewModel() {
+class StockScanViewModel(
+    private val repository: StockScanRepository,
+    private val catalogoExterno: com.example.stockscan.repository.CatalogoExternoRepository? = null,
+    private val reportes: com.example.stockscan.repository.ReportesRepository? = null
+) : ViewModel() {
+    suspend fun consultarProductoExterno(codigo: String) = checkNotNull(catalogoExterno).buscar(codigo)
+    suspend fun generarReporte() = checkNotNull(reportes).generar()
+    suspend fun listarReportes() = checkNotNull(reportes).listar()
+
     /** Flujo mutable interno; las pantallas reciben solo la versión pública de lectura. */
     private val _uiState = MutableStateFlow(
         StockScanModel(tiendas = emptyList(), productos = emptyList(), existencias = emptyList())
@@ -30,48 +34,63 @@ class StockScanViewModel(private val repository: StockScanRepository) : ViewMode
     /** Estado observable que las pantallas consumen con collectAsStateWithLifecycle(). */
     val uiState: StateFlow<StockScanModel> = _uiState.asStateFlow()
 
-    /** Carga Room al iniciar y persiste cambios del inventario mediante el contrato Repository. */
+    /** Carga el servidor o el modo Room local al iniciar. */
     init {
         viewModelScope.launch {
             try {
                 val datos = repository.cargarInventario()
-
-                _uiState.update { estado ->
-                    estado.copy(
-                        tiendas = datos.tiendas,
-                        productos = datos.productos,
-                        existencias = datos.existencias,
-                        movimientos = datos.movimientos,
-                        alertas = datos.alertas
-                    )
-                }
-
-                // Persiste únicamente los datos de negocio. Los filtros, sesión,
-                // mensajes y conteos temporales no forman parte de la base de datos.
-                uiState
-                    .map { estado ->
-                        InventarioPersistido(
-                            tiendas = estado.tiendas,
-                            productos = estado.productos,
-                            existencias = estado.existencias,
-                            movimientos = estado.movimientos,
-                            alertas = estado.alertas
-                        )
-                    }
-                    .distinctUntilChanged()
-                    .collect { inventario ->
-                        try {
-                            repository.guardarInventario(inventario)
-                        } catch (error: Exception) {
-                            Log.e("StockScan", "No se pudo guardar el inventario", error)
-                            aviso("No se pudieron guardar los cambios del inventario")
-                        }
-                    }
+                _uiState.update { conInventario(it, datos).copy(
+                    persistencia = repository.modo, inventarioListo = true
+                ) }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
             } catch (error: Exception) {
-                Log.e("StockScan", "No se pudo cargar el inventario", error)
-                aviso("No se pudo cargar el inventario local")
+                aviso("No se pudo cargar el inventario. Revisa los servicios y reinicia la app.")
+                _uiState.update { it.copy(persistencia = "Sin conexión") }
             }
         }
+    }
+
+    private fun inventario(e: StockScanModel) =
+        InventarioPersistido(e.tiendas, e.productos, e.existencias, e.movimientos, e.alertas)
+
+    private fun conInventario(e: StockScanModel, datos: InventarioPersistido) = e.copy(
+        tiendas = datos.tiendas, productos = datos.productos, existencias = datos.existencias,
+        movimientos = datos.movimientos, alertas = datos.alertas
+    )
+
+    private fun disponible(): Boolean {
+        if (!_uiState.value.inventarioListo || _uiState.value.guardando) {
+            aviso("Espera a que termine la carga o el guardado")
+            return false
+        }
+        return true
+    }
+
+    /** Guarda una operación a la vez; si falla, restaura el inventario y avisa. */
+    private fun aplicarCambio(cambio: (StockScanModel) -> StockScanModel): Boolean {
+        if (!disponible()) return false
+        val anterior = _uiState.value
+        val nuevo = cambio(anterior)
+        _uiState.update { nuevo.copy(guardando = true, mensaje = "Guardando cambios…") }
+        viewModelScope.launch {
+            try {
+                repository.guardarInventario(inventario(nuevo))
+                _uiState.update { it.copy(guardando = false, mensaje = nuevo.mensaje) }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                val remoto = repository.modo.startsWith("REMOTO")
+                _uiState.update {
+                    conInventario(it, inventario(anterior)).copy(guardando = false,
+                        conteo = anterior.conteo,
+                        inventarioListo = !remoto,
+                        mensaje = if (remoto) "Guardado remoto no confirmado. Reinicia la app para consultar el servidor."
+                        else "No se guardaron los cambios locales.")
+                }
+            }
+        }
+        return true
     }
 
     /** Genera la fecha UTC usada en movimientos, alertas y conteos. */
@@ -94,6 +113,7 @@ class StockScanViewModel(private val repository: StockScanRepository) : ViewMode
 
     /** Valida las credenciales de prueba*/
     fun ingresar(): Boolean {
+        if (!disponible()) return false
         val e = _uiState.value
         val valido = e.usuario.trim() == e.perfil.codigo && e.clave == "Demo-2026"
         if (!valido) aviso("Usuario o clave ficticia incorrectos")
@@ -146,6 +166,7 @@ class StockScanViewModel(private val repository: StockScanRepository) : ViewMode
     }
     /** Valida permisos y reglas; actualiza stock y crea el registro de auditoría. */
     fun registrarMovimiento(): Boolean {
+        if (!disponible()) return false
         val e = _uiState.value
         if (e.perfil != Perfil.OPERADOR || e.tiendaActual()?.habilitada != true) { aviso("Acción no permitida para este perfil o tienda"); return false }
         val p = e.productoActual() ?: run { aviso("Selecciona un producto"); return false }
@@ -156,10 +177,9 @@ class StockScanViewModel(private val repository: StockScanRepository) : ViewMode
         val nuevo = InventarioReglas.calcularNuevoStock(actual, e.movimientoTipo, cantidad!!) ?: return false
         val movimiento = Movimiento(e.movimientos.size + 1, e.tiendaId!!, p.codigoInterno, e.movimientoTipo,
             nuevo - actual, actual, nuevo, e.usuario, ahoraUtc(), e.movimientoMotivo.trim())
-        _uiState.update { it.copy(existencias = cambiarStock(it.existencias, e.tiendaId, p.codigoInterno, nuevo),
+        return aplicarCambio { it.copy(existencias = cambiarStock(it.existencias, e.tiendaId, p.codigoInterno, nuevo),
             movimientos = listOf(movimiento) + it.movimientos, movimientoCantidad = "", movimientoMotivo = "",
             mensaje = "Movimiento registrado: ${actual} → ${nuevo} u.") }
-        return true
     }
     /** Reemplaza la existencia de un producto en una tienda sin alterar las demás. */
     private fun cambiarStock(lista: List<Existencia>, tienda: String, codigo: String, nuevo: Int): List<Existencia> =
@@ -167,6 +187,7 @@ class StockScanViewModel(private val repository: StockScanRepository) : ViewMode
 
     /** Crea una sesión temporal con una copia del stock actual de la tienda. */
     fun iniciarConteo(): Boolean {
+        if (!disponible()) return false
         val e = _uiState.value
         if (e.perfil != Perfil.OPERADOR || e.tiendaActual()?.habilitada != true) { aviso("No se puede iniciar el conteo"); return false }
         _uiState.update { it.copy(conteo = Conteo(it.siguienteConteoId, e.tiendaId!!, ahoraUtc(), System.currentTimeMillis(),
@@ -209,6 +230,7 @@ class StockScanViewModel(private val repository: StockScanRepository) : ViewMode
     fun cancelarConteo() { _uiState.update { it.copy(conteo = null, mensaje = "Conteo descartado sin afectar el stock") } }
     /** Aplica diferencias al stock y crea movimientos y alertas de auditoría. */
     fun confirmarConteo(): Boolean {
+        if (!disponible()) return false
         val e = _uiState.value
         val c = e.conteo ?: return false
         if (!c.enRevision || e.perfil != Perfil.OPERADOR || e.tiendaId != c.tiendaId || e.tiendaActual()?.habilitada != true) return false
@@ -230,50 +252,64 @@ class StockScanViewModel(private val repository: StockScanRepository) : ViewMode
                 TipoAlerta.DESCALCE, "Conteo C-${c.id}: $antes → $despues (${if (diferencia > 0) "+" else ""}$diferencia u.)",
                 e.usuario, ahoraUtc()))
         }
-        _uiState.update { it.copy(existencias = listaStock, movimientos = nuevosMovimientos.reversed() + it.movimientos,
+        return aplicarCambio { it.copy(existencias = listaStock, movimientos = nuevosMovimientos.reversed() + it.movimientos,
             alertas = nuevasAlertas + it.alertas, conteo = null,
             mensaje = "Conteo confirmado: ${diferencias.size} diferencias registradas") }
-        return true
     }
     /** Registra una alerta de reposición; no suma unidades al inventario. */
     fun declararReposicion(id: String, motivo: String): Boolean {
+        if (!disponible()) return false
         val e = _uiState.value
         if (e.perfil != Perfil.BODEGA || e.tiendaActual()?.habilitada != true) { aviso("Solo el encargado puede declarar reposición"); return false }
         if (motivo.isBlank()) { aviso("Escribe el motivo de reposición"); return false }
         if (e.productos.none { it.codigoInterno == id }) { aviso("Producto no encontrado"); return false }
         val a = Alerta(e.alertas.size + 1, e.tiendaId!!, id, TipoAlerta.REPOSICION, motivo.trim(), e.usuario, ahoraUtc())
-        _uiState.update { it.copy(alertas = listOf(a) + it.alertas, mensaje = "Reposición declarada (no suma stock)") }
-        return true
+        return aplicarCambio { it.copy(alertas = listOf(a) + it.alertas, mensaje = "Reposición declarada (no suma stock)") }
     }
     /** Marca una alerta como resuelta desde AlertasView. */
     fun resolverAlerta(id: Int) {
-        if (_uiState.value.perfil != Perfil.BODEGA) return
-        _uiState.update { it.copy(alertas = it.alertas.map { a -> if (a.id == id) a.copy(resuelta = true) else a }, mensaje = "Alerta resuelta") }
+        if (_uiState.value.perfil != Perfil.BODEGA || !disponible()) return
+        aplicarCambio { it.copy(alertas = it.alertas.map { a -> if (a.id == id) a.copy(resuelta = true) else a }, mensaje = "Alerta resuelta") }
     }
     /** Habilita o bloquea una tienda desde el panel gerencial. */
     fun cambiarEstadoTienda(id: String): Boolean {
+        if (!disponible()) return false
         val e = _uiState.value
         if (e.perfil != Perfil.GERENCIAL) return false
         val tienda = e.tiendas.find { it.id == id } ?: return false
-        _uiState.update { it.copy(tiendas = it.tiendas.map { t -> if (t.id == id) t.copy(habilitada = !tienda.habilitada) else t },
+        return aplicarCambio { it.copy(tiendas = it.tiendas.map { t -> if (t.id == id) t.copy(habilitada = !tienda.habilitada) else t },
             mensaje = "Estado de ${tienda.nombre} actualizado") }
-        return true
     }
     /** Crea o actualiza el catálogo y evita códigos de barras duplicados. */
     fun guardarProducto(id: String, nombre: String, barras: String, categoria: String, descripcion: String, minimo: String): Boolean {
+        if (!disponible()) return false
         val e = _uiState.value
-        if (e.perfil != Perfil.GERENCIAL) return false
+        if (e.perfil != Perfil.GERENCIAL || (id.isNotBlank() && e.productos.none { it.codigoInterno == id })) return false
         val min = minimo.toIntOrNull()
         // Misma regla que FormularioProductoModel: al menos 3 caracteres en el nombre, sin contar espacios extremos.
         if (nombre.trim().length < 3) { aviso("Ingresa al menos 3 caracteres para el nombre del producto"); return false }
         if (barras.isBlank() || categoria.isBlank() || min == null || min < 0) { aviso("Revisa barras, categoría y mínimo"); return false }
         if (!barras.all(Char::isDigit)) { aviso("El código de barras debe ser numérico"); return false }
         if (e.productos.any { it.codigoBarras == barras && it.codigoInterno != id }) { aviso("Código de barras duplicado"); return false }
-        val codigo = id.ifBlank { "P-${(e.productos.size + 1).toString().padStart(3, '0')}" }
+        val numero = (e.productos.mapNotNull { it.codigoInterno.removePrefix("P-").substringBefore("-").toIntOrNull() }.maxOrNull() ?: 0) + 1
+        val codigo = id.ifBlank { "P-${numero.toString().padStart(3, '0')}-${java.util.UUID.randomUUID().toString().take(8)}" }
         val producto = Producto(codigo, barras, nombre, categoria, descripcion, min)
-        _uiState.update { it.copy(productos = if (id.isBlank()) it.productos + producto else it.productos.map { p -> if (p.codigoInterno == id) producto else p },
+        return aplicarCambio { it.copy(productos = if (id.isBlank()) it.productos + producto else it.productos.map { p -> if (p.codigoInterno == id) producto else p },
             mensaje = "Producto guardado") }
-        return true
+    }
+    /** Elimina solo productos sin stock ni registros históricos. */
+    fun eliminarProducto(id: String): Boolean {
+        if (!disponible()) return false
+        val e = _uiState.value
+        if (e.perfil != Perfil.GERENCIAL || e.productos.none { it.codigoInterno == id }) return false
+        if (e.existencias.any { it.codigoInterno == id && it.cantidad != 0 } ||
+            e.movimientos.any { it.productoId == id } || e.alertas.any { it.productoId == id }) {
+            aviso("No puedes eliminar productos con stock o historial")
+            return false
+        }
+        return aplicarCambio { it.copy(productos = it.productos.filterNot { p -> p.codigoInterno == id },
+            existencias = it.existencias.filterNot { x -> x.codigoInterno == id },
+            productoId = null, mensaje = "Producto eliminado") }
     }
     /** Actualiza el texto de búsqueda usado por HistorialView. */
     fun onFiltroHistorial(s: String) { _uiState.update { it.copy(filtroHistorial = s) } }

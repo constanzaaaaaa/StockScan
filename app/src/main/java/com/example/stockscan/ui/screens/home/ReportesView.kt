@@ -4,8 +4,10 @@ package com.example.stockscan.ui.screens.home
 
 import com.example.stockscan.ui.components.*
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
+import com.example.stockscan.remote.ReporteRemoto
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.stockscan.model.Perfil
@@ -16,6 +18,11 @@ import com.example.stockscan.viewmodel.StockScanViewModel
 @Composable
 fun ReportesView(navController: NavController, viewModel: StockScanViewModel) {
     val e by viewModel.uiState.collectAsStateWithLifecycle()
+
+    val scope = rememberCoroutineScope()
+    var reportes by remember { mutableStateOf<List<ReporteRemoto>>(emptyList()) }
+    var mensaje by remember { mutableStateOf("") }
+    var cargando by remember { mutableStateOf(false) }
 
     Pantalla(navController, viewModel, "Reportes") {
         if (e.perfil != Perfil.GERENCIAL) {
@@ -57,6 +64,33 @@ fun ReportesView(navController: NavController, viewModel: StockScanViewModel) {
             navController.irA(Destinos.Historial.ruta)
         })
         Text("Este reporte permite consultar los indicadores generales de inventario.")
-        Text("Los datos son ficticios y permanecen en memoria durante esta sesión.")
+        if (e.persistencia.startsWith("REMOTO")) {
+            Seccion("Reportes remotos")
+            Accion("Generar reporte en servidor", {
+                cargando = true
+                scope.launch {
+                    try {
+                        viewModel.generarReporte()
+                        reportes = viewModel.listarReportes()
+                        mensaje = "Reporte guardado"
+                    } catch (error: CancellationException) { throw error }
+                    catch (error: Exception) { mensaje = "No se pudo generar el reporte" }
+                    finally { cargando = false }
+                }
+            }, habilitado = !cargando && !e.guardando && e.inventarioListo)
+            Accion("Consultar reportes guardados", {
+                cargando = true
+                scope.launch {
+                    try {
+                        reportes = viewModel.listarReportes()
+                        mensaje = if (reportes.isEmpty()) "Aún no hay reportes" else "Reportes recuperados"
+                    } catch (error: CancellationException) { throw error }
+                    catch (error: Exception) { mensaje = "No se pudo consultar el servicio de reportes" }
+                    finally { cargando = false }
+                }
+            }, habilitado = !cargando && !e.guardando && e.inventarioListo)
+            Text(mensaje)
+            reportes.forEach { r -> Tarjeta("Reporte #${r.id} · ${r.fecha}", "${r.unidades} unidades · ${r.productos} productos · ${r.tiendas} tiendas") }
+        } else Text("Modo local: los reportes remotos requieren el servidor.")
     }
 }

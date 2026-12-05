@@ -32,6 +32,16 @@ class StockScanModelTest {
         assertEquals("El ajuste necesita un motivo", InventarioReglas.validarMovimiento(8, TipoMovimiento.AJUSTE, -2, ""))
         assertEquals(6, InventarioReglas.calcularNuevoStock(8, TipoMovimiento.AJUSTE, -2))
     }
+    @Test fun cantidadesInvalidasYDesborde() {
+        assertNull(InventarioReglas.calcularNuevoStock(-1, TipoMovimiento.ENTRADA, 1))
+        assertNull(InventarioReglas.calcularNuevoStock(Int.MAX_VALUE, TipoMovimiento.ENTRADA, 1))
+        assertNull(InventarioReglas.calcularNuevoStock(8, TipoMovimiento.ENTRADA, 0))
+        assertNull(InventarioReglas.calcularNuevoStock(8, TipoMovimiento.SALIDA, 0))
+        assertNull(InventarioReglas.calcularNuevoStock(8, TipoMovimiento.AJUSTE, 0))
+        assertNull(InventarioReglas.calcularNuevoStock(8, TipoMovimiento.CONTEO, -1))
+        assertNotNull(InventarioReglas.validarMovimiento(8, TipoMovimiento.ENTRADA, null, ""))
+        assertEquals(0, InventarioReglas.calcularNuevoStock(8, TipoMovimiento.CONTEO, 0))
+    }
     /** Comprueba que el stock mínimo genere alertas en las tiendas correspondientes. */
     @Test fun alertasAutomaticas() {
         val alertas = StockScanModel().alertasMinimo()

@@ -6,6 +6,8 @@ plugins {
     alias(libs.plugins.room)
 }
 
+val stockscanHost = providers.gradleProperty("stockscanHost").orElse("10.0.2.2").get()
+
 // Identidad, SDK, opciones de compilación y características de la app.
 android {
     namespace = "com.example.stockscan"
@@ -20,11 +22,23 @@ android {
         versionCode = 1
         versionName = "1.0"
 
+        buildConfigField("String", "INVENTARIO_URL", "\"http://$stockscanHost:8081/\"")
+        buildConfigField("String", "REPORTES_URL", "\"http://$stockscanHost:8082/\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("academica") {
+            storeFile = rootProject.file("firma/stockscan-academica.jks")
+            storePassword = providers.environmentVariable("STOCKSCAN_SIGNING_PASSWORD").orNull
+            keyAlias = "stockscan"
+            keyPassword = providers.environmentVariable("STOCKSCAN_SIGNING_PASSWORD").orNull
+        }
+    }
     buildTypes {
+        debug { enableUnitTestCoverage = true }
         release {
+            signingConfig = signingConfigs.getByName("academica")
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -37,6 +51,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -47,6 +62,12 @@ room {
 
 // Dependencias de navegación, ciclo de vida, persistencia, cámara y componentes Compose.
 dependencies {
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
+
     // Navigation Compose conecta las rutas declaradas en Destinos.kt.
     val nav_version = "2.10.2"
     implementation("androidx.navigation:navigation-compose:$nav_version")

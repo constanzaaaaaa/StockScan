@@ -18,6 +18,8 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.ViewModelProvider
 import com.example.stockscan.data.AppDatabase
 import com.example.stockscan.repository.RoomStockScanRepository
+import com.example.stockscan.repository.RemotoStockScanRepository
+import com.example.stockscan.remote.RetrofitService
 import com.example.stockscan.navigation.StockScanNavHost
 import com.example.stockscan.ui.screens.splash.SplashStockScanView
 import com.example.stockscan.ui.theme.StockScanTheme
@@ -33,9 +35,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        /** Construye la cadena de dependencias: Room → Repository → Factory → ViewModel. */
+        /** Construye la cadena de dependencias: Room / Retrofit → Repository → Factory → ViewModel. */
         val database = AppDatabase.getDatabase(applicationContext)
-        val repository = RoomStockScanRepository(database)
+        val repository = RemotoStockScanRepository(RetrofitService.inventario, RoomStockScanRepository(database))
         val factory = StockScanViewModelFactory(repository)
         val viewModel = ViewModelProvider(this, factory)[StockScanViewModel::class.java]
 

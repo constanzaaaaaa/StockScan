@@ -1,0 +1,103 @@
+{
+  "tiendas": [
+    {
+      "id": "T-01",
+      "nombre": "Tienda Norte",
+      "bodega": "BN-01",
+      "habilitada": true
+    },
+    {
+      "id": "T-02",
+      "nombre": "Tienda Centro",
+      "bodega": "BC-02",
+      "habilitada": true
+    },
+    {
+      "id": "T-03",
+      "nombre": "Tienda Sur",
+      "bodega": "BS-03",
+      "habilitada": true
+    },
+    {
+      "id": "T-04",
+      "nombre": "Tienda Reserva",
+      "bodega": "BR-04",
+      "habilitada": false
+    }
+  ],
+  "productos": [
+    {
+      "codigoInterno": "P-001",
+      "codigoBarras": "2015",
+      "nombre": "Botella térmica 750 ml",
+      "categoria": "Accesorios",
+      "descripcion": "Botella de acero reutilizable, capacidad 750 ml.",
+      "stockMinimo": 10
+    },
+    {
+      "codigoInterno": "P-002",
+      "codigoBarras": "2016",
+      "nombre": "Taza cerámica 350 ml",
+      "categoria": "Hogar",
+      "descripcion": "Taza cerámica de prueba, capacidad 350 ml.",
+      "stockMinimo": 20
+    },
+    {
+      "codigoInterno": "P-003",
+      "codigoBarras": "2017",
+      "nombre": "Cuaderno A5",
+      "categoria": "Papelería",
+      "descripcion": "Cuaderno de prueba para anotaciones.",
+      "stockMinimo": 15
+    }
+  ],
+  "existencias": [
+    {
+      "tiendaId": "T-01",
+      "codigoInterno": "P-001",
+      "cantidad": 8
+    },
+    {
+      "tiendaId": "T-01",
+      "codigoInterno": "P-002",
+      "cantidad": 24
+    },
+    {
+      "tiendaId": "T-01",
+      "codigoInterno": "P-003",
+      "cantidad": 40
+    },
+    {
+      "tiendaId": "T-02",
+      "codigoInterno": "P-001",
+      "cantidad": 36
+    },
+    {
+      "tiendaId": "T-02",
+      "codigoInterno": "P-002",
+      "cantidad": 42
+    },
+    {
+      "tiendaId": "T-02",
+      "codigoInterno": "P-003",
+      "cantidad": 48
+    },
+    {
+      "tiendaId": "T-03",
+      "codigoInterno": "P-001",
+      "cantidad": 24
+    },
+    {
+      "tiendaId": "T-03",
+      "codigoInterno": "P-002",
+      "cantidad": 18
+    },
+    {
+      "tiendaId": "T-03",
+      "codigoInterno": "P-003",
+      "cantidad": 48
+    }
+  ],
+  "movimientos": [],
+  "alertas": []
+}

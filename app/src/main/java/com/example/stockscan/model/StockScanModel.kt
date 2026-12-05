@@ -105,7 +105,10 @@ data class StockScanModel(
     val movimientoTipo: TipoMovimiento = TipoMovimiento.ENTRADA,
     val movimientoCantidad: String = "",
     val movimientoMotivo: String = "",
-    val filtroHistorial: String = ""
+    val filtroHistorial: String = "",
+    val persistencia: String = "Cargando inventario…",
+    val inventarioListo: Boolean = false,
+    val guardando: Boolean = false
 ) {
     /** Obtiene la tienda seleccionada a partir de tiendaId. */
     fun tiendaActual(): Tienda? = tiendas.find { it.id == tiendaId }

@@ -29,6 +29,10 @@ import com.example.stockscan.model.Perfil
 import com.example.stockscan.navigation.Destinos
 import com.example.stockscan.repository.FotoProductoRepository
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import com.example.stockscan.viewmodel.StockScanViewModel
 
 /** Formulario guiado por el FormularioModel del profesor: errores por campo y copy(). */
@@ -76,6 +80,9 @@ fun GestionProductoView(navController: NavController, viewModel: StockScanViewMo
             minimo = p?.stockMinimo?.toString() ?: "0"
         ))
     }
+    var consultaExterna by remember(e.productoId) { mutableStateOf(false) }
+    var mensajeExterno by remember(e.productoId) { mutableStateOf<String?>(null) }
+    var confirmarEliminar by remember { mutableStateOf(false) }
     Pantalla(navController, viewModel, if (p == null) "Crear producto" else "Editar · ${p.codigoInterno}") {
         if (e.perfil != Perfil.GERENCIAL) { Text("Acceso exclusivo de gerencia"); return@Pantalla }
         Tarjeta("Formulario de catálogo", "Completa los datos. Los mensajes de error aparecen bajo cada campo.")
@@ -96,6 +103,32 @@ fun GestionProductoView(navController: NavController, viewModel: StockScanViewMo
             supportingText = { formulario.errorBarras?.let { Text(it) } },
             modifier = Modifier.fillMaxWidth()
         )
+        OutlinedButton(onClick = {
+            val codigo = formulario.barras
+            consultaExterna = true
+            mensajeExterno = null
+            scope.launch {
+                try {
+                    val externo = viewModel.consultarProductoExterno(codigo)
+                    if (formulario.barras != codigo) return@launch
+                    if (externo != null) {
+                        formulario = formulario.copy(
+                            nombre = externo.nombre?.takeIf { it.isNotBlank() } ?: formulario.nombre,
+                            categoria = externo.categorias?.substringBefore(',')?.takeIf { it.isNotBlank() } ?: formulario.categoria,
+                            errorNombre = null, errorCategoria = null
+                        )
+                        mensajeExterno = "Open Food Facts · " + (externo.marca ?: "Sin marca") +
+                            ". Revisa los datos antes de guardar."
+                    } else mensajeExterno = "No se encontró en Open Food Facts. Completa los datos manualmente."
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (error: Exception) {
+                    mensajeExterno = "No se pudo consultar la API externa. Puedes continuar manualmente."
+                } finally { consultaExterna = false }
+            }
+        }, enabled = formulario.barras.length in 8..14 && !consultaExterna && !e.guardando,
+            modifier = Modifier.fillMaxWidth()) { Text(if (consultaExterna) "Consultando…" else "Consultar Open Food Facts") }
+        mensajeExterno?.let { Text(it) }
         OutlinedTextField(
             value = formulario.categoria,
             onValueChange = { formulario = formulario.copy(categoria = it, errorCategoria = null) },
@@ -165,6 +198,13 @@ fun GestionProductoView(navController: NavController, viewModel: StockScanViewMo
                         } else {
                             guardandoFoto = true
                             scope.launch {
+                                val estado = viewModel.uiState.first { !it.guardando }
+                                if (estado.productos.none { it.codigoInterno == codigoGuardado && it.nombre == validado.nombre } ||
+                                    estado.mensaje != "Producto guardado") {
+                                    guardandoFoto = false
+                                    mensajeFoto = "No se confirmó el producto; no se guardó la foto."
+                                    return@launch
+                                }
                                 val exito = fotosRepository.guardarFoto(codigoGuardado, uri)
                                 guardandoFoto = false
                                 if (exito) {
@@ -177,6 +217,18 @@ fun GestionProductoView(navController: NavController, viewModel: StockScanViewMo
                     }
                 }
             }
-        }, habilitado = !guardandoFoto)
+        }, habilitado = !guardandoFoto && !consultaExterna && !e.guardando && e.inventarioListo)
+        if (p != null) OutlinedButton(onClick = { confirmarEliminar = true },
+            enabled = !e.guardando && e.inventarioListo, modifier = Modifier.fillMaxWidth()) { Text("Eliminar producto") }
     }
+    if (confirmarEliminar && p != null) AlertDialog(
+        onDismissRequest = { confirmarEliminar = false },
+        title = { Text("Eliminar producto") },
+        text = { Text("Solo se permite eliminar productos sin stock ni historial. ¿Continuar?") },
+        confirmButton = { TextButton(onClick = {
+            confirmarEliminar = false
+            if (viewModel.eliminarProducto(p.codigoInterno)) navController.irA(Destinos.Gestion.ruta)
+        }) { Text("Eliminar") } },
+        dismissButton = { TextButton(onClick = { confirmarEliminar = false }) { Text("Cancelar") } }
+    )
 }

@@ -82,9 +82,13 @@ fun Pantalla(
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("DEMO ACADÉMICA · inventario ficticio, sin servidor",
+                Text("DEMO ACADÉMICA · ${e.persistencia}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (e.guardando) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text("Guardando cambios…", style = MaterialTheme.typography.labelSmall)
+                }
                 if (e.mensaje != null) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
