@@ -1,6 +1,7 @@
 package com.example.stockscan.viewmodel
 
 import androidx.lifecycle.ViewModel
+import com.example.stockscan.model.ValidacionCuenta
 import androidx.lifecycle.viewModelScope
 import com.example.stockscan.remote.AuthResponse
 import com.example.stockscan.repository.CuentaRepository
@@ -26,7 +27,7 @@ class AuthViewModel(private val cuentas: CuentaRepository) : ViewModel() {
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     fun iniciarSesion(identificador: String, clave: String, alCompletar: (AuthResponse) -> Unit) {
-        if (identificador.isBlank() || clave.isBlank()) {
+        if (ValidacionCuenta.identificador(identificador) != null || ValidacionCuenta.claveAcceso(clave) != null) {
             _uiState.update { it.copy(error = "Ingresa usuario/correo y contraseña", mensaje = null) }
             return
         }
@@ -42,13 +43,8 @@ class AuthViewModel(private val cuentas: CuentaRepository) : ViewModel() {
     }
 
     fun registrar(nombre: String, username: String, email: String, clave: String, alCompletar: (AuthResponse) -> Unit) {
-        val error = when {
-            nombre.trim().length < 3 -> "El nombre debe tener al menos 3 caracteres"
-            !username.matches(Regex("[A-Za-z0-9._-]{4,24}")) -> "El usuario debe tener entre 4 y 24 caracteres válidos"
-            !email.matches(Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) -> "Ingresa un correo válido"
-            clave.length < 8 -> "La contraseña debe tener al menos 8 caracteres"
-            else -> null
-        }
+        val error = ValidacionCuenta.nombre(nombre) ?: ValidacionCuenta.usuario(username)
+            ?: ValidacionCuenta.correo(email) ?: ValidacionCuenta.clave(clave)
         if (error != null) { _uiState.update { it.copy(error = error, mensaje = null) }; return }
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, error = null, mensaje = null) }
@@ -62,7 +58,7 @@ class AuthViewModel(private val cuentas: CuentaRepository) : ViewModel() {
     }
 
     fun solicitarRecuperacion(identificador: String) {
-        if (identificador.isBlank()) {
+        if (ValidacionCuenta.identificador(identificador) != null) {
             _uiState.update { it.copy(error = "Ingresa tu usuario o correo", mensaje = null, codigoDemo = null) }
             return
         }
@@ -77,13 +73,8 @@ class AuthViewModel(private val cuentas: CuentaRepository) : ViewModel() {
     }
 
     fun restablecerClave(identificador: String, codigo: String, nuevaClave: String, confirmarClave: String) {
-        val error = when {
-            identificador.isBlank() -> "Ingresa tu usuario o correo"
-            !codigo.matches(Regex("[0-9]{6}")) -> "El código debe tener 6 dígitos"
-            nuevaClave.length < 8 -> "La nueva contraseña debe tener al menos 8 caracteres"
-            nuevaClave != confirmarClave -> "Las contraseñas no coinciden"
-            else -> null
-        }
+        val error = ValidacionCuenta.identificador(identificador) ?: ValidacionCuenta.codigo(codigo)
+            ?: ValidacionCuenta.nuevaClave(nuevaClave) ?: ValidacionCuenta.confirmacion(nuevaClave, confirmarClave)
         if (error != null) { _uiState.update { it.copy(error = error, mensaje = null) }; return }
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, error = null, mensaje = null) }
@@ -96,14 +87,12 @@ class AuthViewModel(private val cuentas: CuentaRepository) : ViewModel() {
     }
 
     fun actualizarPerfil(nombre: String, email: String, claveActual: String, nuevaClave: String, confirmarClave: String) {
-        val error = when {
-            nombre.trim().length < 3 -> "El nombre debe tener al menos 3 caracteres"
-            !email.matches(Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) -> "Ingresa un correo válido"
-            nuevaClave.isNotBlank() && claveActual.isBlank() -> "Ingresa tu contraseña actual"
-            nuevaClave.isNotBlank() && nuevaClave.length < 8 -> "La nueva contraseña debe tener al menos 8 caracteres"
-            nuevaClave != confirmarClave && nuevaClave.isNotBlank() -> "Las contraseñas nuevas no coinciden"
-            else -> null
-        }
+        val cambiar = ValidacionCuenta.cambioSolicitado(claveActual, nuevaClave, confirmarClave)
+        val error = ValidacionCuenta.nombre(nombre) ?: ValidacionCuenta.correo(email)
+            ?: if (cambiar) {
+                ValidacionCuenta.claveActual(claveActual) ?: ValidacionCuenta.nuevaClave(nuevaClave)
+                    ?: ValidacionCuenta.confirmacion(nuevaClave, confirmarClave)?.let { "Las contraseñas nuevas no coinciden" }
+            } else null
         if (error != null) { _uiState.update { it.copy(error = error, mensaje = null) }; return }
         viewModelScope.launch {
             _uiState.update { it.copy(cargando = true, error = null, mensaje = null) }

@@ -89,6 +89,7 @@ fun GestionProductoView(navController: NavController, viewModel: StockScanViewMo
             onValueChange = { formulario = formulario.copy(nombre = it, errorNombre = null) },
             label = { Text("Nombre del producto") },
             isError = formulario.errorNombre != null,
+            trailingIcon = { IconoValidacion(formulario.errorNombre) },
             supportingText = { formulario.errorNombre?.let { Text(it) } },
             modifier = Modifier.fillMaxWidth()
         )
@@ -97,6 +98,7 @@ fun GestionProductoView(navController: NavController, viewModel: StockScanViewMo
             onValueChange = { formulario = formulario.copy(barras = it.filter(Char::isDigit), errorBarras = null) },
             label = { Text("Código de barras") },
             isError = formulario.errorBarras != null,
+            trailingIcon = { IconoValidacion(formulario.errorBarras) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             supportingText = { formulario.errorBarras?.let { Text(it) } },
             modifier = Modifier.fillMaxWidth()
@@ -106,6 +108,7 @@ fun GestionProductoView(navController: NavController, viewModel: StockScanViewMo
             onValueChange = { formulario = formulario.copy(categoria = it, errorCategoria = null) },
             label = { Text("Categoría") },
             isError = formulario.errorCategoria != null,
+            trailingIcon = { IconoValidacion(formulario.errorCategoria) },
             supportingText = { formulario.errorCategoria?.let { Text(it) } },
             modifier = Modifier.fillMaxWidth()
         )
@@ -118,6 +121,7 @@ fun GestionProductoView(navController: NavController, viewModel: StockScanViewMo
             label = { Text("Stock mínimo (unidades)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             isError = formulario.errorMinimo != null,
+            trailingIcon = { IconoValidacion(formulario.errorMinimo) },
             supportingText = { formulario.errorMinimo?.let { Text(it) } },
             modifier = Modifier.fillMaxWidth()
         )

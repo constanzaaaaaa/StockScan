@@ -3,6 +3,11 @@ package com.example.stockscan.navigation
 // Grafo de navegación: conecta cada ruta de Destinos con la pantalla que corresponde.
 
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
@@ -35,7 +40,11 @@ fun StockScanNavHost(viewModel: StockScanViewModel, authViewModel: AuthViewModel
 
     NavHost(
         navController = navController,
-        startDestination = Destinos.Login.ruta
+        startDestination = Destinos.Login.ruta,
+        enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(220)) { it / 12 } },
+        exitTransition = { fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { -it / 12 } },
+        popEnterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(220)) { -it / 12 } },
+        popExitTransition = { fadeOut(tween(180)) + slideOutHorizontally(tween(180)) { it / 12 } }
     ) {
         composable(Destinos.Login.ruta) { LoginView(navController, viewModel, authViewModel) }
         composable(Destinos.Registro.ruta) { RegistroView(navController, viewModel, authViewModel) }

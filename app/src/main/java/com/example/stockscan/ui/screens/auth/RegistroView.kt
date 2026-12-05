@@ -1,6 +1,7 @@
 package com.example.stockscan.ui.screens.auth
 
 import com.example.stockscan.ui.components.*
+import com.example.stockscan.model.ValidacionCuenta
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,38 +26,39 @@ fun RegistroView(navController: NavController, viewModel: StockScanViewModel, au
     var nombre by rememberSaveable { mutableStateOf("") }
     var username by rememberSaveable { mutableStateOf("") }
     var email by rememberSaveable { mutableStateOf("") }
-    var clave by rememberSaveable { mutableStateOf("") }
-    var confirmar by rememberSaveable { mutableStateOf("") }
+    var clave by remember { mutableStateOf("") }
+    var confirmar by remember { mutableStateOf("") }
     var validar by rememberSaveable { mutableStateOf(false) }
-    val errorNombre = if (validar && nombre.trim().length < 3) "Ingresa al menos 3 caracteres" else null
-    val errorUsuario = if (validar && !username.matches(Regex("[A-Za-z0-9._-]{4,24}"))) "Usa 4 a 24 caracteres válidos" else null
-    val errorEmail = if (validar && !email.matches(Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"))) "Ingresa un correo válido" else null
-    val errorClave = if (validar && clave.length < 8) "Usa al menos 8 caracteres" else null
-    val errorConfirmar = if (validar && clave != confirmar) "Las contraseñas no coinciden" else null
+    val errorNombre = ValidacionCuenta.nombre(nombre)
+    val errorUsuario = ValidacionCuenta.usuario(username)
+    val errorEmail = ValidacionCuenta.correo(email)
+    val errorClave = ValidacionCuenta.clave(clave)
+    val errorConfirmar = ValidacionCuenta.confirmacion(clave, confirmar)
+
 
     Pantalla(navController, viewModel, "Crear cuenta") {
         Seccion("Datos personales")
         OutlinedTextField(nombre, { nombre = it }, label = { Text("Nombre completo") },
-            leadingIcon = { Text("👤") }, trailingIcon = { if (errorNombre != null) Text("⚠") else if (nombre.isNotBlank()) Text("✓") },
-            isError = errorNombre != null, supportingText = { errorNombre?.let { Text(it) } },
+            leadingIcon = { Text("👤") }, trailingIcon = { IconoValidacion(errorNombre.takeIf { validar }, errorNombre == null) },
+            isError = validar && errorNombre != null, supportingText = { errorNombre.takeIf { validar }?.let { Text(it) } },
             singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(username, { username = it }, label = { Text("Nombre de usuario") },
-            leadingIcon = { Text("@") }, trailingIcon = { if (errorUsuario != null) Text("⚠") else if (username.isNotBlank()) Text("✓") },
-            isError = errorUsuario != null, supportingText = { errorUsuario?.let { Text(it) } },
+            leadingIcon = { Text("@") }, trailingIcon = { IconoValidacion(errorUsuario.takeIf { validar }, errorUsuario == null) },
+            isError = validar && errorUsuario != null, supportingText = { errorUsuario.takeIf { validar }?.let { Text(it) } },
             singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(email, { email = it }, label = { Text("Correo electrónico") },
-            leadingIcon = { Text("✉") }, trailingIcon = { if (errorEmail != null) Text("⚠") else if (email.isNotBlank()) Text("✓") },
-            isError = errorEmail != null, supportingText = { errorEmail?.let { Text(it) } },
+            leadingIcon = { Text("✉") }, trailingIcon = { IconoValidacion(errorEmail.takeIf { validar }, errorEmail == null) },
+            isError = validar && errorEmail != null, supportingText = { errorEmail.takeIf { validar }?.let { Text(it) } },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), singleLine = true,
             modifier = Modifier.fillMaxWidth())
         Seccion("Seguridad")
         OutlinedTextField(clave, { clave = it }, label = { Text("Contraseña") },
-            leadingIcon = { Text("🔒") }, isError = errorClave != null,
-            supportingText = { errorClave?.let { Text(it) } },
+            leadingIcon = { Text("🔒") }, trailingIcon = { IconoValidacion(errorClave.takeIf { validar }) }, isError = validar && errorClave != null,
+            supportingText = { errorClave.takeIf { validar }?.let { Text(it) } },
             visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(confirmar, { confirmar = it }, label = { Text("Confirmar contraseña") },
-            leadingIcon = { Text("🔐") }, isError = errorConfirmar != null,
-            supportingText = { errorConfirmar?.let { Text(it) } },
+            leadingIcon = { Text("🔐") }, trailingIcon = { IconoValidacion(errorConfirmar.takeIf { validar }) }, isError = validar && errorConfirmar != null,
+            supportingText = { errorConfirmar.takeIf { validar }?.let { Text(it) } },
             visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
         Tarjeta("Perfil inicial", "Las cuentas nuevas comienzan como Operador. Los perfiles Bodega, Gerencia y Traslados no se pueden elegir durante el registro.")
         auth.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

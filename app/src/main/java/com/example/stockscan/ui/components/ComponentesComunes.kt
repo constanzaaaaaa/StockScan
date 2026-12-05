@@ -3,6 +3,7 @@ package com.example.stockscan.ui.components
 // Componentes visuales compartidos: Pantalla, Accion, Tarjeta y Seccion mantienen diseño y navegación por perfil.
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -93,11 +94,13 @@ fun Pantalla(
                     OutlinedButton(onClick = viewModel::recargarInventario, enabled = !e.guardando && e.conteo == null,
                         modifier = Modifier.fillMaxWidth()) { Text("Actualizar inventario remoto") }
                 }
-                if (e.guardando) {
+                AnimatedVisibility(visible = e.guardando) {
+                    Column {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text("Guardando cambios…", style = MaterialTheme.typography.labelSmall)
+                    }
                 }
-                if (e.mensaje != null) {
+                AnimatedVisibility(visible = e.mensaje != null) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
                         color = MaterialTheme.colorScheme.primaryContainer

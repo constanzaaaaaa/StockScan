@@ -1,6 +1,7 @@
 package com.example.stockscan.ui.screens.auth
 
 import com.example.stockscan.ui.components.*
+import com.example.stockscan.model.ValidacionCuenta
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -22,9 +23,16 @@ fun PerfilView(navController: NavController, viewModel: StockScanViewModel, auth
     val cuenta = auth.sesion
     var nombre by rememberSaveable(cuenta?.id) { mutableStateOf(cuenta?.nombre.orEmpty()) }
     var email by rememberSaveable(cuenta?.id) { mutableStateOf(cuenta?.email.orEmpty()) }
-    var claveActual by rememberSaveable(cuenta?.id) { mutableStateOf("") }
-    var nuevaClave by rememberSaveable(cuenta?.id) { mutableStateOf("") }
-    var confirmar by rememberSaveable(cuenta?.id) { mutableStateOf("") }
+    var claveActual by remember(cuenta?.id) { mutableStateOf("") }
+    var nuevaClave by remember(cuenta?.id) { mutableStateOf("") }
+    var confirmar by remember(cuenta?.id) { mutableStateOf("") }
+    var intento by rememberSaveable(cuenta?.id) { mutableStateOf(false) }
+    val cambiar = ValidacionCuenta.cambioSolicitado(claveActual, nuevaClave, confirmar)
+    val errorNombre = ValidacionCuenta.nombre(nombre)
+    val errorEmail = ValidacionCuenta.correo(email)
+    val errorActual = if (cambiar) ValidacionCuenta.claveActual(claveActual) else null
+    val errorNueva = if (cambiar) ValidacionCuenta.nuevaClave(nuevaClave) else null
+    val errorConfirmar = if (cambiar) ValidacionCuenta.confirmacion(nuevaClave, confirmar) else null
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -36,22 +44,41 @@ fun PerfilView(navController: NavController, viewModel: StockScanViewModel, auth
         }
         Tarjeta("Rol asignado", "${cuenta.rol} · ${cuenta.username}\nEl rol es administrado por el sistema y no puede modificarse desde el perfil.")
         OutlinedTextField(nombre, { nombre = it }, label = { Text("Nombre completo") },
-            leadingIcon = { Text("👤") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            leadingIcon = { Text("👤") }, isError = intento && errorNombre != null,
+            trailingIcon = { IconoValidacion(errorNombre.takeIf { intento }) },
+            supportingText = { errorNombre.takeIf { intento }?.let { Text(it) } },
+            singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(email, { email = it }, label = { Text("Correo electrónico") },
-            leadingIcon = { Text("✉") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            leadingIcon = { Text("✉") }, isError = intento && errorEmail != null,
+            trailingIcon = { IconoValidacion(errorEmail.takeIf { intento }) },
+            supportingText = { errorEmail.takeIf { intento }?.let { Text(it) } },
+            singleLine = true, modifier = Modifier.fillMaxWidth())
         Seccion("Cambiar contraseña (opcional)")
         OutlinedTextField(claveActual, { claveActual = it }, label = { Text("Contraseña actual") },
             leadingIcon = { Text("🔒") }, visualTransformation = PasswordVisualTransformation(),
+            isError = intento && errorActual != null,
+            trailingIcon = { IconoValidacion(errorActual.takeIf { intento }) },
+            supportingText = { errorActual.takeIf { intento }?.let { Text(it) } },
             singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(nuevaClave, { nuevaClave = it }, label = { Text("Nueva contraseña") },
             leadingIcon = { Text("🔐") }, visualTransformation = PasswordVisualTransformation(),
+            isError = intento && errorNueva != null,
+            trailingIcon = { IconoValidacion(errorNueva.takeIf { intento }) },
+            supportingText = { errorNueva.takeIf { intento }?.let { Text(it) } },
             singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(confirmar, { confirmar = it }, label = { Text("Confirmar nueva contraseña") },
             leadingIcon = { Text("🔐") }, visualTransformation = PasswordVisualTransformation(),
+            isError = intento && errorConfirmar != null,
+            trailingIcon = { IconoValidacion(errorConfirmar.takeIf { intento }) },
+            supportingText = { errorConfirmar.takeIf { intento }?.let { Text(it) } },
             singleLine = true, modifier = Modifier.fillMaxWidth())
         auth.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         auth.mensaje?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        Accion("Guardar cambios", { authViewModel.actualizarPerfil(nombre, email, claveActual, nuevaClave, confirmar) },
+        Accion("Guardar cambios", {
+            intento = true
+            if (listOf(errorNombre, errorEmail, errorActual, errorNueva, errorConfirmar).all { it == null })
+                authViewModel.actualizarPerfil(nombre, email, claveActual, nuevaClave, confirmar)
+        },
             habilitado = !auth.cargando)
         if (auth.cargando) LinearProgressIndicator(Modifier.fillMaxWidth())
         TextButton(onClick = {

@@ -183,15 +183,18 @@ class StockScanPruebasAdicionalesTest {
             override suspend fun listar() = listOf(reporte)
             override suspend fun generar() = reporte
         })
-        val externo = CatalogoExternoRepository(object : CatalogoExternoApi {
-            override suspend fun buscar(codigo: String, campos: String) =
-                RespuestaExterna(1, ProductoExterno("Alimento", "Marca", "Alimentos"))
+        val externo = RestCountriesRepository(object : RestCountriesApi {
+            override suspend fun buscar(nombre: String, fullText: Boolean, campos: String) =
+                listOf(PaisExterno(NombrePais("Chile", "Republic of Chile"), listOf("Santiago"), "Americas", "South America", 19000000L, "CL"))
         })
 
         val vm = StockScanViewModel(Memoria(), externo, reportes)
         dispatcher.scheduler.runCurrent()
 
-        assertEquals("Alimento", vm.consultarProductoExterno("3017620422003")?.nombre)
+        vm.cargarPaisContexto()
+        dispatcher.scheduler.runCurrent()
+        assertEquals("Chile", vm.paisContexto.value.pais?.nombre?.comun)
+        assertFalse(vm.paisContexto.value.cargando)
         assertEquals(reporte, vm.generarReporte())
         assertEquals(listOf(reporte), vm.listarReportes())
         assertEquals(demo.productos, vm.uiState.value.productos)
@@ -199,13 +202,12 @@ class StockScanPruebasAdicionalesTest {
 
     @Test
     fun consultaExternaInvalidaNoHacePeticion() = runTest(dispatcher) {
-        val repo = CatalogoExternoRepository(object : CatalogoExternoApi {
-            override suspend fun buscar(codigo: String, campos: String): RespuestaExterna =
+        val repo = RestCountriesRepository(object : RestCountriesApi {
+            override suspend fun buscar(nombre: String, fullText: Boolean, campos: String): List<PaisExterno> =
                 error("No se debe consultar una entrada inválida")
         })
 
-        assertTrue(runCatching { repo.buscar("2015") }.exceptionOrNull() is IllegalArgumentException)
-        assertTrue(runCatching { repo.buscar("1234567A") }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(runCatching { repo.buscarPorNombre("   ") }.exceptionOrNull() is IllegalArgumentException)
     }
 
     @Test

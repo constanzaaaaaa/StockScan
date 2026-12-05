@@ -26,6 +26,7 @@ import com.example.stockscan.viewmodel.StockScanViewModel
 fun TiendasView(navController: NavController, viewModel: StockScanViewModel) {
     val e by viewModel.uiState.collectAsStateWithLifecycle()
     val paisEstado by viewModel.paisContexto.collectAsStateWithLifecycle()
+    val pais = paisEstado.pais
     LaunchedEffect(Unit) { viewModel.cargarPaisContexto() }
     var busqueda by remember { mutableStateOf("") }
     var filtro by remember { mutableStateOf("Todas") }
@@ -56,8 +57,8 @@ fun TiendasView(navController: NavController, viewModel: StockScanViewModel) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                         Text("Consultando información...")
                     }
-                    paisEstado.pais != null -> {
-                        val datosPais = paisEstado.pais
+                    pais != null -> {
+                        val datosPais = pais
                         Text("Capital: " + (datosPais.capitales?.firstOrNull() ?: "No disponible"))
                         Text("Región: " + (datosPais.region ?: "No disponible"))
                         Text("Subregión: " + (datosPais.subregion ?: "No disponible"))

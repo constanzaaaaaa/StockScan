@@ -1,6 +1,7 @@
 package com.example.stockscan.ui.screens.auth
 
 import com.example.stockscan.ui.components.*
+import com.example.stockscan.model.ValidacionCuenta
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -22,8 +23,14 @@ fun RecuperacionView(navController: NavController, authViewModel: AuthViewModel)
     val auth by authViewModel.uiState.collectAsStateWithLifecycle()
     var identificador by rememberSaveable { mutableStateOf("") }
     var codigo by rememberSaveable { mutableStateOf("") }
-    var nuevaClave by rememberSaveable { mutableStateOf("") }
-    var confirmar by rememberSaveable { mutableStateOf("") }
+    var nuevaClave by remember { mutableStateOf("") }
+    var confirmar by remember { mutableStateOf("") }
+    var intentoSolicitud by rememberSaveable { mutableStateOf(false) }
+    var intentoCambio by rememberSaveable { mutableStateOf(false) }
+    val errorUsuario = ValidacionCuenta.identificador(identificador)
+    val errorCodigo = ValidacionCuenta.codigo(codigo)
+    val errorClave = ValidacionCuenta.nuevaClave(nuevaClave)
+    val errorConfirmar = ValidacionCuenta.confirmacion(nuevaClave, confirmar)
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -31,27 +38,43 @@ fun RecuperacionView(navController: NavController, authViewModel: AuthViewModel)
         Text("Solicita un código temporal con tu usuario o correo registrado.")
         OutlinedTextField(identificador, { identificador = it; authViewModel.limpiarMensajes() },
             label = { Text("Usuario o correo") }, leadingIcon = { Text("✉") },
-            singleLine = true, modifier = Modifier.fillMaxWidth())
-        Accion("Solicitar código", { authViewModel.solicitarRecuperacion(identificador) },
-            habilitado = !auth.cargando && identificador.isNotBlank())
+            singleLine = true, modifier = Modifier.fillMaxWidth(),
+            isError = (intentoSolicitud || intentoCambio) && errorUsuario != null,
+            trailingIcon = { IconoValidacion(errorUsuario.takeIf { intentoSolicitud || intentoCambio }) },
+            supportingText = { errorUsuario.takeIf { intentoSolicitud || intentoCambio }?.let { Text(it) } })
+        Accion("Solicitar código", {
+            intentoSolicitud = true
+            if (errorUsuario == null) authViewModel.solicitarRecuperacion(identificador)
+        }, habilitado = !auth.cargando)
         auth.codigoDemo?.let { demo ->
             Tarjeta("Código de recuperación de demostración", "$demo\nVence en 10 minutos. No hay proveedor de correo configurado; el código se muestra aquí explícitamente.")
         }
         OutlinedTextField(codigo, { codigo = it.filter(Char::isDigit) },
             label = { Text("Código de 6 dígitos") }, leadingIcon = { Text("🔢") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            isError = intentoCambio && errorCodigo != null,
+            trailingIcon = { IconoValidacion(errorCodigo.takeIf { intentoCambio }) },
+            supportingText = { errorCodigo.takeIf { intentoCambio }?.let { Text(it) } },
             singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(nuevaClave, { nuevaClave = it }, label = { Text("Nueva contraseña") },
             leadingIcon = { Text("🔒") }, visualTransformation = PasswordVisualTransformation(),
+            isError = intentoCambio && errorClave != null,
+            trailingIcon = { IconoValidacion(errorClave.takeIf { intentoCambio }) },
+            supportingText = { errorClave.takeIf { intentoCambio }?.let { Text(it) } },
             singleLine = true, modifier = Modifier.fillMaxWidth())
         OutlinedTextField(confirmar, { confirmar = it }, label = { Text("Confirmar nueva contraseña") },
             leadingIcon = { Text("🔐") }, visualTransformation = PasswordVisualTransformation(),
+            isError = intentoCambio && errorConfirmar != null,
+            trailingIcon = { IconoValidacion(errorConfirmar.takeIf { intentoCambio }) },
+            supportingText = { errorConfirmar.takeIf { intentoCambio }?.let { Text(it) } },
             singleLine = true, modifier = Modifier.fillMaxWidth())
         auth.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         auth.mensaje?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         Accion("Restablecer contraseña", {
-            authViewModel.restablecerClave(identificador, codigo, nuevaClave, confirmar)
-        }, habilitado = !auth.cargando && codigo.length == 6 && nuevaClave.isNotBlank() && confirmar.isNotBlank())
+            intentoCambio = true
+            if (listOf(errorUsuario, errorCodigo, errorClave, errorConfirmar).all { it == null })
+                authViewModel.restablecerClave(identificador, codigo, nuevaClave, confirmar)
+        }, habilitado = !auth.cargando)
         if (auth.cargando) LinearProgressIndicator(Modifier.fillMaxWidth())
         TextButton(onClick = { navController.navigate(Destinos.Login.ruta) { popUpTo(Destinos.Login.ruta) { inclusive = true } } }) {
             Text("Volver al inicio de sesión")

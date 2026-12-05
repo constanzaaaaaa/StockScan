@@ -1,6 +1,7 @@
 package com.example.stockscan.ui.screens.auth
 
 import com.example.stockscan.ui.components.*
+import com.example.stockscan.model.ValidacionCuenta
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,7 +26,12 @@ import com.example.stockscan.viewmodel.StockScanViewModel
 fun LoginView(navController: NavController, viewModel: StockScanViewModel, authViewModel: AuthViewModel) {
     val auth by authViewModel.uiState.collectAsStateWithLifecycle()
     var identificador by rememberSaveable { mutableStateOf("") }
-    var clave by rememberSaveable { mutableStateOf("") }
+    var clave by remember { mutableStateOf("") }
+    var intento by rememberSaveable { mutableStateOf(false) }
+    val errorUsuario = ValidacionCuenta.identificador(identificador)
+    val errorClave = ValidacionCuenta.claveAcceso(clave)
+    val visibleUsuario = errorUsuario.takeIf { intento }
+    val visibleClave = errorClave.takeIf { intento }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -43,18 +49,20 @@ fun LoginView(navController: NavController, viewModel: StockScanViewModel, authV
         Seccion("Iniciar sesión")
         OutlinedTextField(identificador, { identificador = it; authViewModel.limpiarMensajes() },
             label = { Text("Usuario o correo") }, leadingIcon = { Text("👤") },
-            trailingIcon = { if (identificador.isNotBlank()) Text("✓", color = MaterialTheme.colorScheme.primary) },
-            singleLine = true, isError = auth.error != null,
-            supportingText = { if (identificador.isBlank()) Text("Ingresa el usuario asignado o tu correo") },
+            trailingIcon = { IconoValidacion(visibleUsuario, errorUsuario == null) },
+            singleLine = true, isError = visibleUsuario != null,
+            supportingText = { visibleUsuario?.let { Text(it) } },
             modifier = Modifier.fillMaxWidth())
         OutlinedTextField(clave, { clave = it; authViewModel.limpiarMensajes() },
             label = { Text("Contraseña") }, leadingIcon = { Text("🔒") },
             singleLine = true, visualTransformation = PasswordVisualTransformation(),
-            isError = auth.error != null, modifier = Modifier.fillMaxWidth())
+            isError = visibleClave != null, trailingIcon = { IconoValidacion(visibleClave) },
+            supportingText = { visibleClave?.let { Text(it) } }, modifier = Modifier.fillMaxWidth())
         auth.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         auth.mensaje?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         Accion("Ingresar", {
-            authViewModel.iniciarSesion(identificador, clave) { cuenta ->
+            intento = true
+            if (errorUsuario == null && errorClave == null) authViewModel.iniciarSesion(identificador, clave) { cuenta ->
                 val rol = Perfil.entries.firstOrNull { it.name == cuenta.rol }
                 if (rol == null) authViewModel.cerrarSesion()
                 else {
@@ -64,7 +72,7 @@ fun LoginView(navController: NavController, viewModel: StockScanViewModel, authV
                     }
                 }
             }
-        }, habilitado = !auth.cargando && identificador.isNotBlank() && clave.isNotBlank())
+        }, habilitado = !auth.cargando)
         if (auth.cargando) LinearProgressIndicator(Modifier.fillMaxWidth())
         Tarjeta("Cuentas de demostración", "OP-007 · Operador\nEB-001 · Bodega\nGE-001 · Gerencia\nET-001 · Traslados\nContraseña inicial: Demo-2026")
         TextButton(onClick = { navController.navigate(Destinos.Registro.ruta) }) { Text("Crear una cuenta") }
