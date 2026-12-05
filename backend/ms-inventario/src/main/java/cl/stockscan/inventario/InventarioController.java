@@ -4,7 +4,7 @@ import cl.stockscan.inventario.InventarioDto.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.dao.OptimisticLockingFailureException;
-import java.util.List;
+import java.util.*;
 
 /**
  * API de inventario. Las lecturas de datos ficticios son públicas para permitir
@@ -79,7 +79,10 @@ public class InventarioController {
         if (nuevo == null) throw new org.springframework.web.server.ResponseStatusException(
                 HttpStatus.BAD_REQUEST, "Inventario incompleto");
         String rol = actor.getRol();
-        if ("GERENCIAL".equals(rol)) return;
+        if ("GERENCIAL".equals(rol)) {
+            validarCambiosGerenciales(anterior, nuevo);
+            return;
+        }
 
         if ("OPERADOR".equals(rol)) {
             if (!anterior.tiendas().equals(nuevo.tiendas()) ||
@@ -95,7 +98,12 @@ public class InventarioController {
             var alertasNuevas = nuevo.alertas().stream()
                     .filter(a -> anterior.alertas().stream().noneMatch(old -> old.id() == a.id())).toList();
             for (var a : alertasNuevas) {
-                if (!actor.getUsername().equals(a.usuario()) || !"DESCALCE".equals(a.tipo())) denegar();
+                boolean respaldadaPorConteo = movimientosNuevos.stream().anyMatch(m ->
+                        "CONTEO".equals(m.tipo()) &&
+                        Objects.equals(m.tiendaId(), a.tiendaId()) &&
+                        Objects.equals(m.productoId(), a.productoId()));
+                if (!Objects.equals(actor.getUsername(), a.usuario()) ||
+                        !"DESCALCE".equals(a.tipo()) || !respaldadaPorConteo) denegar();
             }
             validarStockConMovimientos(anterior, nuevo, movimientosNuevos);
             return;
@@ -142,32 +150,75 @@ public class InventarioController {
                     !salida.productoId().equals(entrada.productoId()) ||
                     salida.tiendaId().equals(entrada.tiendaId()) ||
                     salida.cantidad() >= 0 || entrada.cantidad() <= 0 ||
-                    salida.cantidad() + entrada.cantidad() != 0 ||
-                    !salida.fechaUtc().equals(entrada.fechaUtc()) ||
-                    !salida.motivo().startsWith("TR-") || !entrada.motivo().startsWith("TR-") ||
-                    !salida.motivo().split(" · ", 2)[0].equals(entrada.motivo().split(" · ", 2)[0])) denegar();
+                    -((long) salida.cantidad()) != (long) entrada.cantidad() ||
+                    !Objects.equals(salida.fechaUtc(), entrada.fechaUtc())) denegar();
+            String motivoSalida = Objects.toString(salida.motivo(), "");
+            String motivoEntrada = Objects.toString(entrada.motivo(), "");
+            String idSalida = motivoSalida.split(" · ", 2)[0];
+            String idEntrada = motivoEntrada.split(" · ", 2)[0];
+            if (!idSalida.matches("TR-\\d{4}") || !idSalida.equals(idEntrada) ||
+                    !motivoSalida.startsWith(idSalida + " · Traslado: salida a ") ||
+                    !motivoEntrada.startsWith(idEntrada + " · Traslado: recepción desde ") ||
+                    anterior.movimientos().stream().anyMatch(m ->
+                            Objects.toString(m.motivo(), "").startsWith(idSalida + " · "))) denegar();
             validarStockConMovimientos(anterior, nuevo, movimientosNuevos);
             return;
         }
         denegar();
     }
 
+    private static void validarCambiosGerenciales(Datos anterior, Datos nuevo) {
+        if (!anterior.productos().equals(nuevo.productos()) ||
+                !anterior.existencias().equals(nuevo.existencias()) ||
+                !anterior.movimientos().equals(nuevo.movimientos()) ||
+                !anterior.alertas().equals(nuevo.alertas()) ||
+                anterior.tiendas().size() != nuevo.tiendas().size()) denegar();
+
+        // Gerencia cambia el estado de una tienda; el catálogo tiene endpoints CRUD propios.
+        for (var vieja : anterior.tiendas()) {
+            var actual = nuevo.tiendas().stream()
+                    .filter(t -> Objects.equals(t.id(), vieja.id())).findFirst().orElse(null);
+            if (actual == null ||
+                    !Objects.equals(vieja.nombre(), actual.nombre()) ||
+                    !Objects.equals(vieja.bodega(), actual.bodega())) denegar();
+        }
+    }
+
+    private record CambioStock(Existencia anterior, Existencia nuevo) {}
+
     private static void validarStockConMovimientos(Datos anterior, Datos nuevo, List<Movimiento> movimientos) {
         if (anterior.existencias().size() != nuevo.existencias().size()) denegar();
-        for (var old : anterior.existencias()) {
+        var cambios = new ArrayList<CambioStock>();
+        for (var vieja : anterior.existencias()) {
             var actual = nuevo.existencias().stream()
-                    .filter(x -> x.tiendaId().equals(old.tiendaId()) &&
-                            x.codigoInterno().equals(old.codigoInterno())).findFirst().orElse(null);
+                    .filter(x -> Objects.equals(x.tiendaId(), vieja.tiendaId()) &&
+                            Objects.equals(x.codigoInterno(), vieja.codigoInterno()))
+                    .findFirst().orElse(null);
             if (actual == null) denegar();
-            if (actual.cantidad() != old.cantidad()) {
-                boolean respaldado = movimientos.stream().anyMatch(m ->
-                        m.tiendaId().equals(old.tiendaId()) &&
-                        m.productoId().equals(old.codigoInterno()) &&
-                        m.anterior() == old.cantidad() &&
-                        m.nuevo() == actual.cantidad() &&
-                        m.cantidad() == actual.cantidad() - old.cantidad());
-                if (!respaldado) denegar();
-            }
+            if (actual.cantidad() != vieja.cantidad()) cambios.add(new CambioStock(vieja, actual));
+        }
+
+        // Cada cambio de stock debe tener exactamente un movimiento y viceversa.
+        if (cambios.size() != movimientos.size()) denegar();
+        for (var cambio : cambios) {
+            long delta = (long) cambio.nuevo().cantidad() - cambio.anterior().cantidad();
+            long coincidencias = movimientos.stream().filter(m ->
+                    Objects.equals(m.tiendaId(), cambio.anterior().tiendaId()) &&
+                    Objects.equals(m.productoId(), cambio.anterior().codigoInterno()) &&
+                    m.anterior() == cambio.anterior().cantidad() &&
+                    m.nuevo() == cambio.nuevo().cantidad() &&
+                    (long) m.cantidad() == delta).count();
+            if (coincidencias != 1) denegar();
+        }
+        for (var movimiento : movimientos) {
+            boolean corresponde = cambios.stream().anyMatch(c ->
+                    Objects.equals(movimiento.tiendaId(), c.anterior().tiendaId()) &&
+                    Objects.equals(movimiento.productoId(), c.anterior().codigoInterno()) &&
+                    movimiento.anterior() == c.anterior().cantidad() &&
+                    movimiento.nuevo() == c.nuevo().cantidad() &&
+                    (long) movimiento.cantidad() ==
+                            (long) c.nuevo().cantidad() - c.anterior().cantidad());
+            if (!corresponde) denegar();
         }
     }
 

@@ -128,6 +128,9 @@ cd backend/ms-reportes
 mvn spring-boot:run
 ```
 
+
+El microservicio `ms-reportes` valida el token consultando `GET /api/auth/profile` en `ms-inventario`: una sesión ausente o revocada recibe 401 y los perfiles distintos de `GERENCIAL` reciben 403. La interfaz oculta Reportes a otros perfiles, pero la autorización también se aplica en el servidor.
+
 El primero inicia en el puerto 8081 y el segundo en 8082. Ambos tienen H2 persistente en su carpeta `data/`. Las bases se crean al iniciar; inventario se inicializa con el catálogo original una sola vez.
 
 Abre Android Studio, sincroniza y ejecuta en emulador. La rama de evaluación usa SDK 36 y versiones compatibles de Core, Navigation, Activity y Lifecycle porque SDK 37 no estaba disponible en GitHub Actions. La rama main mantiene su configuración original. Retrofit usa `10.0.2.2` (host del emulador). La cabecera de la app muestra REMOTO o LOCAL. Para un teléfono físico por USB, usa `adb reverse tcp:8081 tcp:8081` y `adb reverse tcp:8082 tcp:8082`, y compila con `-PstockscanHost=127.0.0.1`.
@@ -142,8 +145,8 @@ Abre Android Studio, sincroniza y ejecuta en emulador. La rama de evaluación us
 | POST | /api/productos | 8081 | Crear producto |
 | PUT | /api/productos/{id} | 8081 | Editar producto |
 | DELETE | /api/productos/{id}?version=N | 8081 | Eliminar sin stock ni historial |
-| GET | /api/reportes | 8082 | Recuperar reportes históricos |
-| POST | /api/reportes | 8082 | Generar y guardar reporte desde inventario remoto |
+| GET | /api/reportes | 8082 | Recuperar reportes históricos (solo GERENCIAL; requiere token Bearer) |
+| POST | /api/reportes | 8082 | Generar y guardar reporte desde inventario remoto (solo GERENCIAL; requiere token Bearer) |
 | POST | /api/auth/register | 8081 | Registrar cuenta nueva como OPERADOR |
 | POST | /api/auth/login | 8081 | Iniciar sesión con usuario/correo y contraseña |
 | POST | /api/auth/recovery/request | 8081 | Solicitar código temporal de recuperación |

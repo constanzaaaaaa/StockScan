@@ -161,4 +161,39 @@ class AuthControllerIntegrationTest {
                 .andExpect(jsonPath("$.datos.existencias[0].cantidad").exists());
     }
 
+
+    @Test
+    void gerenciaSoloPuedeCambiarEstadoDeTienda() throws Exception {
+        String token = loginDemo("GE-001");
+        String snapshot = mvc.perform(get("/api/inventario"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        var stockAlterado = (ObjectNode) json.readTree(snapshot);
+        ((ObjectNode) stockAlterado.path("datos").path("existencias").get(0)).put("cantidad", 999);
+        mvc.perform(put("/api/inventario").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(stockAlterado)))
+                .andExpect(status().isForbidden());
+
+        var estado = (ObjectNode) json.readTree(snapshot);
+        ObjectNode tienda = tiendaEn(estado, "T-04");
+        boolean habilitadaOriginal = tienda.path("habilitada").asBoolean();
+        tienda.put("habilitada", !habilitadaOriginal);
+        String actualizado = mvc.perform(put("/api/inventario").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(estado)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        var restaurar = (ObjectNode) json.readTree(actualizado);
+        tiendaEn(restaurar, "T-04").put("habilitada", habilitadaOriginal);
+        mvc.perform(put("/api/inventario").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(restaurar)))
+                .andExpect(status().isOk());
+    }
+
+    private ObjectNode tiendaEn(ObjectNode estado, String id) {
+        for (var tienda : estado.path("datos").path("tiendas")) {
+            if (id.equals(tienda.path("id").asText())) return (ObjectNode) tienda;
+        }
+        throw new IllegalArgumentException("No existe la tienda " + id);
+    }
+
 }
