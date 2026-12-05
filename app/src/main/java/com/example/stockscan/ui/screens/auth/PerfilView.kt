@@ -89,4 +89,12 @@ fun PerfilView(navController: NavController, viewModel: StockScanViewModel, auth
         TextButton(onClick = { navController.popBackStack() }) { Text("Volver") }
     }
     LaunchedEffect(cuenta?.nombre) { cuenta?.let { viewModel.actualizarNombreUsuario(it.nombre) } }
+    LaunchedEffect(auth.mensaje) {
+        if (auth.mensaje == "Perfil actualizado") {
+            claveActual = ""
+            nuevaClave = ""
+            confirmar = ""
+            intento = false
+        }
+    }
 }

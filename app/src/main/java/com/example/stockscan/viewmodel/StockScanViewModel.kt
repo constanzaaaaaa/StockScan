@@ -276,8 +276,9 @@ class StockScanViewModel(
     fun fijarCantidad(id: String, valor: String) {
         val c = _uiState.value.conteo ?: return
         if (c.enRevision) return
-        val numero = valor.toIntOrNull()
-        if (numero == null || numero < 0) { aviso("El conteo debe ser un entero mayor o igual a 0"); return }
+        val error = InventarioReglas.errorCantidadConteo(valor)
+        if (error != null) { aviso(error); return }
+        val numero = valor.toInt()
         _uiState.update { it.copy(conteo = c.copy(contados = c.contados + (id to numero)), mensaje = null) }
     }
     /** Elimina la cantidad manual mientras el conteo no esté en revisión. */
@@ -328,7 +329,7 @@ class StockScanViewModel(
         if (!disponible()) return false
         val e = _uiState.value
         if (e.perfil != Perfil.BODEGA || e.tiendaActual()?.habilitada != true) { aviso("Solo el encargado puede declarar reposición"); return false }
-        if (motivo.isBlank()) { aviso("Escribe el motivo de reposición"); return false }
+        InventarioReglas.errorMotivoReposicion(motivo)?.let { aviso(it); return false }
         if (e.productos.none { it.codigoInterno == id }) { aviso("Producto no encontrado"); return false }
         val a = Alerta(e.alertas.size + 1, e.tiendaId!!, id, TipoAlerta.REPOSICION, motivo.trim(), e.usuario, ahoraUtc())
         return aplicarCambio { it.copy(alertas = listOf(a) + it.alertas, mensaje = "Reposición declarada (no suma stock)") }
@@ -399,34 +400,13 @@ class StockScanViewModel(
         _uiState.update { it.copy(trasladoCantidad = valor.filter(Char::isDigit), mensaje = null) }
     }
 
-    /** Explica por qué un traslado no puede confirmarse. */
+    /** Los errores de campo se comparten con la pantalla; no se deducen de mensajes genéricos. */
     fun errorTraslado(): String? {
         val e = _uiState.value
         if (!e.inventarioListo) return "El inventario todavía no está listo"
         if (e.guardando) return "Espera a que termine el guardado"
         if (e.perfil != Perfil.TRASLADOS) return "Acción exclusiva del encargado de traslados"
-        val origenId = e.trasladoOrigenId ?: return "Selecciona la tienda de origen"
-        val origen = e.tiendas.firstOrNull { it.id == origenId }
-            ?: return "La tienda de origen no existe"
-        if (!origen.habilitada) return "La tienda de origen está deshabilitada"
-        val destinoId = e.trasladoDestinoId ?: return "Selecciona la tienda de destino"
-        if (origenId == destinoId) return "El origen y el destino deben ser diferentes"
-        val destino = e.tiendas.firstOrNull { it.id == destinoId }
-            ?: return "La tienda de destino no existe"
-        if (!destino.habilitada) return "La tienda de destino está deshabilitada"
-        val productoId = e.trasladoProductoId ?: return "Selecciona un producto"
-        val producto = e.productos.firstOrNull { it.codigoInterno == productoId }
-            ?: return "El producto seleccionado no existe"
-        val cantidad = e.trasladoCantidad.toIntOrNull()
-            ?: return "Ingresa una cantidad entera"
-        if (cantidad <= 0) return "La cantidad debe ser mayor que cero"
-        val stockOrigen = e.stockDe(producto, origen.id)
-        if (cantidad > stockOrigen) return "Stock insuficiente en ${origen.nombre}: hay $stockOrigen unidades"
-        val stockDestino = e.stockDe(producto, destino.id)
-        if (stockDestino.toLong() + cantidad.toLong() > Int.MAX_VALUE.toLong()) {
-            return "La cantidad supera el límite de existencias"
-        }
-        return null
+        return ValidacionTraslado.validar(e).primero()
     }
 
     /**

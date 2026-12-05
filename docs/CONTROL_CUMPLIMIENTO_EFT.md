@@ -28,10 +28,10 @@
 | 02 | POO, herencia, polimorfismo (EFT IE1.3.1) | Implementado | StockScanViewModel : ViewModel, StockScanRepository e implementaciones local/remota. Demostrar uso de contrato y clases, no añadir herencia innecesaria. |
 | 03 | MVVM y separación de paquetes (EFT IE2.3.1) | Implementado | model, repository, remote, data, viewmodel, navigation, ui. Mantener responsabilidades. |
 | 04 | Material 3, personalización, jerarquía, adaptación (EFT pp.5,7 presentación) | Implementado, verificar visualmente | Theme.kt, componentes comunes, logo propio, desplazamientos. Ejecutar pantallas y comprobar tamaños. |
-| 05 | Formularios internos, validación por campo, mensajes e iconos (EFT p.5) | Parcial | Registro, recuperación, perfil y producto tienen validaciones por campo y mensajes; falta revisar consistencia de iconos, accesibilidad y feedback visual en todas las pantallas. |
+| 05 | Formularios internos, validación por campo, mensajes e iconos (EFT p.5) | Implementado en código, verificar | ValidacionCuenta, InventarioReglas, ValidacionTraslado y FormularioProductoModel; errores por campo en acceso, registro, recuperación, perfil, productos, movimientos, traslados, conteo, escaneo y reposiciones. |
 | 06 | Navegación completa (EFT IE3.1.1) | Implementada en demo, verificar | NavHost registra login, registro, recuperación, perfil, tiendas e inventario; verificar navegación atrás, sesión vencida y cierre de sesión en dispositivo. |
 | 07 | State/StateFlow, estado desacoplado (EFT p.5) | Implementado | MutableStateFlow privado, StateFlow público, collectAsStateWithLifecycle. Probar actualización, carga, error y guardado. |
-| 08 | Animación y transiciones (EFT p.5) | Parcial / verificar | Splash animado y estado guardando. Revisar fluidez de navegación y retroalimentación real. |
+| 08 | Animación y transiciones (EFT p.5) | Implementado en código, verificar | Splash animado, transiciones de entrada/salida y retorno en NavHost, AnimatedVisibility para mensajes y guardado. |
 | 09 | Persistencia local Room (EFT IE2.3.1) | Implementado, verificar | AppDatabase, StockScanDAO, RoomStockScanRepository. Probar persistencia y CRUD en modo local tras reinicio. |
 | 10 | Dos recursos nativos (EFT IE2.4.1) | Implementado, verificar | CameraX + ML Kit y Photo Picker con almacenamiento privado. Demostrar ambos, incluidos permisos y resultado visual. |
 | 11 | Cuatro roles diferenciados (EFT p.5) | Implementado en demo | El servidor asigna OPERADOR al registro público y provisiona cuentas demo OPERADOR, BODEGA, GERENCIAL y TRASLADOS. Las escrituras de inventario se autorizan también en backend por rol; Gerencia solo cambia estado de tiendas en el snapshot y usa endpoints CRUD de catálogo. Los perfiles demo siguen usando credenciales compartidas para evaluación. |
@@ -55,10 +55,10 @@
 
 ## Orden de trabajo (solo requisitos de las pautas)
 
-- [ ] A. Confirmar que el repositorio puede modificarse dentro del plazo de evaluación. No cambiar ramas entregadas después del límite.
+- [x] A. Confirmar que el repositorio puede modificarse dentro del plazo de evaluación. No cambiar ramas entregadas después del límite.
 - [x] B1. Incorporar el cuarto perfil de demostración **Encargado de traslados (ET-001)**, con permisos de traslado entre tiendas, validaciones de stock y registro doble en el historial existente.
 - [x] B2. Implementar en modo demostración registro, login, recuperación y edición de perfil; el backend asigna roles y no permite autoelevar privilegios. Limitaciones pendientes: sesiones volátiles en memoria y código de recuperación mostrado por pantalla porque no existe proveedor de correo.
-- [ ] C. Validación por campo, iconos y mensajes de error; revisar navegación y la confirmación asíncrona de guardado.
+- [x] C. Incorporar validaciones por campo, iconos, mensajes y transiciones; esperar confirmación del guardado antes de navegar en producto, movimiento y conteo. Verificación visual y ejecución pendientes.
 - [ ] D. Aumentar cobertura de Repository/ViewModel/Model/remote. Se añadieron casos de autenticación, validaciones y persistencia Room instrumentada; ejecutar CI, revisar JaCoCo y continuar hasta el 80% exigido. Añadir pruebas de interacción Compose según guía docente.
 - [ ] E. Ejecutar app, ambos servicios y todos los flujos CRUD, persistencia local y remota, API externa, cámara y galería, incluyendo datos inválidos.
 - [ ] F. Generar APK release con llave académica estable, verificar firma e instalar. Adjuntar evidencias y gestionar la llave según indicación docente.
@@ -72,3 +72,5 @@
 - El cuarto rol funcional de la demo es Encargado de traslados. No se implementó un rol adicional de Administrador de usuarios porque no está confirmado por la pauta.
 - La revisión automatizada usa CI y un emulador para pruebas instrumentadas Room; aún no incluye inspección visual manual ni validación integral de cámara, galería y flujos de la app en un dispositivo real.
 - En el commit de la funcionalidad de traslados se agregó el perfil ET-001, una pantalla de traslados, validación en ViewModel y pruebas unitarias para traslado válido, permisos, origen/destino, stock insuficiente y fallo de persistencia. El resultado de CI se debe comprobar antes de considerar esos tests aprobados.
+
+- Revisión de interfaz: se añadieron reglas puras de validación y pruebas JUnit, iconos y mensajes por campo, transiciones Compose y confirmación de persistencia antes de navegar. No se ha medido la cobertura de estos cambios ni certificado su ejecución.

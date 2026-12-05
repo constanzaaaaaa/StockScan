@@ -32,6 +32,7 @@ fun NavController.irA(ruta: String) { navigate(ruta) { launchSingleTop = true } 
 @Composable
 fun Pantalla(
     navController: NavController, viewModel: StockScanViewModel, titulo: String,
+    mostrarNavegacion: Boolean = true,
     contenido: @Composable ColumnScope.() -> Unit
 ) {
     val e by viewModel.uiState.collectAsStateWithLifecycle()
@@ -56,7 +57,7 @@ fun Pantalla(
     }
     Scaffold(
         bottomBar = {
-            NavigationBar(containerColor = Color.White) {
+            if (mostrarNavegacion) NavigationBar(containerColor = Color.White) {
                 pestanas.forEach { (nombre, icono, destino) ->
                     NavigationBarItem(
                         selected = ruta == destino,
@@ -78,7 +79,7 @@ fun Pantalla(
                         Text(titulo, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
                         Text("${if (e.nombreUsuario.isBlank()) e.perfil.descripcion else e.nombreUsuario} · ${e.perfil.descripcion} · ${e.usuario}", fontSize = 12.sp, color = Color.White)
                     }
-                    TextButton(onClick = { navController.irA(Destinos.Tiendas.ruta) }) {
+                    if (mostrarNavegacion) TextButton(onClick = { navController.irA(Destinos.Tiendas.ruta) }) {
                         Text(e.tiendaId ?: "Tienda", color = Color.White)
                     }
                 }
@@ -90,7 +91,7 @@ fun Pantalla(
                 Text("DEMO ACADÉMICA · ${e.persistencia}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (e.persistencia.startsWith("REMOTO")) {
+                if (mostrarNavegacion && e.persistencia.startsWith("REMOTO")) {
                     OutlinedButton(onClick = viewModel::recargarInventario, enabled = !e.guardando && e.conteo == null,
                         modifier = Modifier.fillMaxWidth()) { Text("Actualizar inventario remoto") }
                 }

@@ -12,6 +12,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.stockscan.model.Perfil
+import com.example.stockscan.model.ValidacionTraslado
 import com.example.stockscan.viewmodel.StockScanViewModel
 
 /** Permite al encargado mover unidades entre tiendas y consultar los traslados registrados. */
@@ -19,6 +20,7 @@ import com.example.stockscan.viewmodel.StockScanViewModel
 fun TrasladosView(navController: NavController, viewModel: StockScanViewModel) {
     val e by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmar by remember { mutableStateOf(false) }
+    var intento by remember { mutableStateOf(false) }
 
     Pantalla(navController, viewModel, "Traslados entre tiendas") {
         if (e.perfil != Perfil.TRASLADOS) {
@@ -31,6 +33,8 @@ fun TrasladosView(navController: NavController, viewModel: StockScanViewModel) {
         val destino = tiendas.firstOrNull { it.id == e.trasladoDestinoId }
         val producto = e.productos.firstOrNull { it.codigoInterno == e.trasladoProductoId }
         val error = viewModel.errorTraslado()
+        val campos = ValidacionTraslado.validar(e)
+        val errorCantidad = campos.cantidad.takeIf { intento || e.trasladoCantidad.isNotBlank() }
 
         Seccion("Nuevo traslado")
         Text("Selecciona dónde están los productos y a qué tienda se enviarán.")
@@ -39,12 +43,14 @@ fun TrasladosView(navController: NavController, viewModel: StockScanViewModel) {
             tiendas.firstOrNull { it.nombre == nombre }?.let { viewModel.onTrasladoOrigenChange(it.id) }
         }
 
+        ErrorCampo(campos.origen.takeIf { intento })
         Seccion("Tienda de destino")
         val destinos = tiendas.filter { it.id != origen?.id }
         RowFiltros(destinos.map { it.nombre }, destino?.nombre ?: "") { nombre ->
             destinos.firstOrNull { it.nombre == nombre }?.let { viewModel.onTrasladoDestinoChange(it.id) }
         }
 
+        ErrorCampo(campos.destino.takeIf { intento })
         Seccion("Producto")
         RowFiltros(
             e.productos.map { "${it.nombre} · ${it.codigoInterno}" },
@@ -54,12 +60,16 @@ fun TrasladosView(navController: NavController, viewModel: StockScanViewModel) {
                 ?.let { viewModel.onTrasladoProductoChange(it.codigoInterno) }
         }
 
+        ErrorCampo(campos.producto.takeIf { intento })
         OutlinedTextField(
             value = e.trasladoCantidad,
             onValueChange = viewModel::onTrasladoCantidadChange,
             label = { Text("Cantidad de unidades") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             singleLine = true,
+            isError = errorCantidad != null,
+            trailingIcon = { IconoValidacion(errorCantidad) },
+            supportingText = { errorCantidad?.let { Text(it) } },
             modifier = Modifier.fillMaxWidth()
         )
 
@@ -71,11 +81,10 @@ fun TrasladosView(navController: NavController, viewModel: StockScanViewModel) {
             )
         }
 
-        if (error != null && (producto != null || e.trasladoCantidad.isNotBlank())) {
-            Text(error, color = MaterialTheme.colorScheme.error)
-        }
-
-        Accion("Revisar traslado", { confirmar = true }, habilitado = error == null && !e.guardando)
+        Accion("Revisar traslado", {
+            intento = true
+            if (error == null) confirmar = true
+        }, habilitado = !e.guardando && e.inventarioListo)
 
         Seccion("Historial de traslados")
         val traslados = e.movimientos

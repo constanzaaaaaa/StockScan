@@ -36,7 +36,7 @@ fun RegistroView(navController: NavController, viewModel: StockScanViewModel, au
     val errorConfirmar = ValidacionCuenta.confirmacion(clave, confirmar)
 
 
-    Pantalla(navController, viewModel, "Crear cuenta") {
+    Pantalla(navController, viewModel, "Crear cuenta", mostrarNavegacion = false) {
         Seccion("Datos personales")
         OutlinedTextField(nombre, { nombre = it }, label = { Text("Nombre completo") },
             leadingIcon = { Text("👤") }, trailingIcon = { IconoValidacion(errorNombre.takeIf { validar }, errorNombre == null) },

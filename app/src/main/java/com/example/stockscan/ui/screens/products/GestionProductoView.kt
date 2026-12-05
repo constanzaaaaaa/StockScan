@@ -164,7 +164,10 @@ fun GestionProductoView(navController: NavController, viewModel: StockScanViewMo
                     )) {
                     val uri = fotoPendiente
                     if (uri == null) {
-                        navController.irA(Destinos.Gestion.ruta)
+                        scope.launch {
+                            val estado = viewModel.uiState.first { !it.guardando }
+                            if (estado.mensaje == "Producto guardado") navController.irA(Destinos.Gestion.ruta)
+                        }
                     } else {
                         // El ViewModel asigna el código definitivo al crear el producto.
                         val codigoGuardado = viewModel.uiState.value.productos
@@ -203,7 +206,10 @@ fun GestionProductoView(navController: NavController, viewModel: StockScanViewMo
         text = { Text("Solo se permite eliminar productos sin stock ni historial. ¿Continuar?") },
         confirmButton = { TextButton(onClick = {
             confirmarEliminar = false
-            if (viewModel.eliminarProducto(p.codigoInterno)) navController.irA(Destinos.Gestion.ruta)
+            if (viewModel.eliminarProducto(p.codigoInterno)) scope.launch {
+                val estado = viewModel.uiState.first { !it.guardando }
+                if (estado.mensaje == "Producto eliminado") navController.irA(Destinos.Gestion.ruta)
+            }
         }) { Text("Eliminar") } },
         dismissButton = { TextButton(onClick = { confirmarEliminar = false }) { Text("Cancelar") } }
     )

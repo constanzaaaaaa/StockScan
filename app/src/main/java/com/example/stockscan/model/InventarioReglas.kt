@@ -15,14 +15,32 @@ object InventarioReglas {
         }
         return nuevo.takeIf { it in 0L..Int.MAX_VALUE.toLong() }?.toInt()
     }
+    fun errorCantidadMovimiento(actual: Int, tipo: TipoMovimiento, cantidad: Int?): String? {
+        if (cantidad == null) return "Ingresa una cantidad entera"
+        if (calcularNuevoStock(actual, tipo, cantidad) != null) return null
+        return if (tipo == TipoMovimiento.SALIDA && cantidad > actual) "Stock insuficiente"
+        else "Cantidad inválida para ${tipo.titulo.lowercase()}"
+    }
+
+    fun errorMotivoMovimiento(tipo: TipoMovimiento, motivo: String): String? =
+        if (tipo == TipoMovimiento.AJUSTE && motivo.isBlank()) "El ajuste necesita un motivo" else null
+
+    fun errorCantidadConteo(valor: String): String? =
+        if ((valor.toIntOrNull() ?: -1) < 0) "El conteo debe ser un entero mayor o igual a 0" else null
+
+    fun errorCodigo(codigo: String, productos: List<Producto>): String? = when {
+        codigo.isBlank() -> "Ingresa el código de barras"
+        !codigo.all(Char::isDigit) -> "El código debe ser numérico"
+        productos.none { it.codigoBarras == codigo } -> "Producto no encontrado; revisa el código"
+        else -> null
+    }
+
+    fun errorMotivoReposicion(motivo: String): String? =
+        if (motivo.isBlank()) "Escribe el motivo de reposición" else null
+
     /** Valida cantidad, motivo y disponibilidad antes de registrar una operación. */
     fun validarMovimiento(actual: Int, tipo: TipoMovimiento, cantidad: Int?, motivo: String): String? {
         if (cantidad == null) return "Ingresa una cantidad entera"
-        if (tipo == TipoMovimiento.AJUSTE && motivo.isBlank()) return "El ajuste necesita un motivo"
-        if (calcularNuevoStock(actual, tipo, cantidad) == null) {
-            return if (tipo == TipoMovimiento.SALIDA && cantidad > actual) "Stock insuficiente"
-            else "Cantidad inválida para ${tipo.titulo.lowercase()}"
-        }
-        return null
+        return errorMotivoMovimiento(tipo, motivo) ?: errorCantidadMovimiento(actual, tipo, cantidad)
     }
 }

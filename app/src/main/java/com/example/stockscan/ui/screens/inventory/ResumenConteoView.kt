@@ -6,6 +6,9 @@ import com.example.stockscan.ui.components.*
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.stockscan.navigation.Destinos
@@ -16,6 +19,7 @@ import com.example.stockscan.viewmodel.StockScanViewModel
 fun ResumenConteoView(navController: NavController, viewModel: StockScanViewModel) {
     val e by viewModel.uiState.collectAsStateWithLifecycle()
     val c = e.conteo
+    val scope = rememberCoroutineScope()
     Pantalla(navController, viewModel, "Resumen del conteo") {
         if (c == null || !c.enRevision) { Text("No hay conteo pendiente de confirmar"); return@Pantalla }
         /** Obtiene únicamente los productos cuya cantidad contada difiere del stock inicial. */
@@ -31,8 +35,12 @@ fun ResumenConteoView(navController: NavController, viewModel: StockScanViewMode
         }
         Tarjeta("Confirmación explícita", "Solo al confirmar se fijan las cantidades contadas; los productos sin diferencias no generan movimientos.")
         Accion("Confirmar ${diferencias.size} diferencias", {
-            if (viewModel.confirmarConteo()) navController.irA(Destinos.Inicio.ruta)
-        })
+            if (viewModel.confirmarConteo()) scope.launch {
+                val estado = viewModel.uiState.first { !it.guardando }
+                if (estado.mensaje?.startsWith("Conteo confirmado:") == true)
+                    navController.irA(Destinos.Inicio.ruta)
+            }
+        }, habilitado = !e.guardando && e.inventarioListo)
         Accion("Volver al conteo", { navController.irA(Destinos.Conteo.ruta) })
     }
 }

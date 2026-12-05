@@ -16,6 +16,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.example.stockscan.model.Perfil
+import com.example.stockscan.model.InventarioReglas
 import com.example.stockscan.navigation.Destinos
 import com.example.stockscan.viewmodel.StockScanViewModel
 
@@ -26,6 +27,8 @@ fun EscanearView(navController: NavController, viewModel: StockScanViewModel) {
     val context = LocalContext.current
     var permiso by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }
     var habilitarCamara by remember { mutableStateOf(false) }
+    var intento by remember { mutableStateOf(false) }
+    val errorCodigo = InventarioReglas.errorCodigo(e.codigoManual, e.productos).takeIf { intento }
     /** Solicita CAMERA al sistema Android y actualiza el estado del permiso. */
     val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         permiso = it
@@ -39,11 +42,11 @@ fun EscanearView(navController: NavController, viewModel: StockScanViewModel) {
                 habilitarCamara = false
                 val conteoActual = e.conteo
                 if (e.perfil == Perfil.OPERADOR && conteoActual != null && !conteoActual.enRevision) {
-                    viewModel.leerEnConteo(codigo)
-                    navController.irA(Destinos.Conteo.ruta)
+                    if (viewModel.leerEnConteo(codigo)) navController.irA(Destinos.Conteo.ruta)
+                    else { viewModel.onCodigoManualChange(codigo); intento = true }
                 } else if (viewModel.codigoEscaneado(codigo)) {
                     navController.irA(Destinos.Detalle.ruta)
-                }
+                } else { intento = true }
             })
             OutlinedButton(onClick = { habilitarCamara = false }, modifier = Modifier.fillMaxWidth()) { Text("Cerrar cámara") }
         } else {
@@ -56,13 +59,17 @@ fun EscanearView(navController: NavController, viewModel: StockScanViewModel) {
         OutlinedTextField(value = e.codigoManual, onValueChange = viewModel::onCodigoManualChange,
             modifier = Modifier.fillMaxWidth(), singleLine = true,
             label = { Text("Código de barras") },
-            supportingText = { Text("Código de prueba: 2015") })
+            isError = errorCodigo != null,
+            trailingIcon = { IconoValidacion(errorCodigo) },
+            supportingText = { Text(errorCodigo ?: "Código de prueba: 2015") })
         Accion("Consultar código", {
+            intento = true
+            if (InventarioReglas.errorCodigo(e.codigoManual, e.productos) != null) return@Accion
             val conteoActual = e.conteo
             if (e.perfil == Perfil.OPERADOR && conteoActual != null && !conteoActual.enRevision) {
                 if (viewModel.leerEnConteo(e.codigoManual)) navController.irA(Destinos.Conteo.ruta)
             } else if (viewModel.buscarCodigo()) navController.irA(Destinos.Detalle.ruta)
-        }, habilitado = e.codigoManual.isNotBlank())
+        }, habilitado = !e.guardando)
         Text("Información ficticia. La cámara procesa códigos, no fotografías.")
     }
 }
