@@ -2,6 +2,7 @@ package cl.stockscan.inventario;
 
 import cl.stockscan.inventario.AuthDto.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -95,4 +96,39 @@ class AuthControllerIntegrationTest {
                         .content(json.writeValueAsString(new LoginRequest(username, "ClaveNueva-123"))))
                 .andExpect(status().isOk());
     }
+    private String loginDemo(String username) throws Exception {
+        String body = json.writeValueAsString(new LoginRequest(username, "Demo-2026"));
+        String response = mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return json.readTree(response).get("token").asText();
+    }
+
+    @Test
+    void putInventarioAplicaPermisosPorRolEnServidor() throws Exception {
+        String operador = loginDemo("OP-007");
+        String snapshot = mvc.perform(get("/api/inventario"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        var catalogoAlterado = (ObjectNode) json.readTree(snapshot);
+        ((ObjectNode) catalogoAlterado.path("datos").path("productos").get(0))
+                .put("nombre", "Catálogo alterado por operador");
+        mvc.perform(put("/api/inventario").header("Authorization", "Bearer " + operador)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(catalogoAlterado)))
+                .andExpect(status().isForbidden());
+
+        String bodega = loginDemo("EB-001");
+        var stockAlterado = (ObjectNode) json.readTree(snapshot);
+        ((ObjectNode) stockAlterado.path("datos").path("existencias").get(0)).put("cantidad", 999);
+        mvc.perform(put("/api/inventario").header("Authorization", "Bearer " + bodega)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(stockAlterado)))
+                .andExpect(status().isForbidden());
+
+        String traslados = loginDemo("ET-001");
+        mvc.perform(put("/api/inventario").header("Authorization", "Bearer " + traslados)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(stockAlterado)))
+                .andExpect(status().isForbidden());
+    }
+
 }
