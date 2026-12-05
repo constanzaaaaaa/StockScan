@@ -1,0 +1,98 @@
+package cl.stockscan.inventario;
+
+import cl.stockscan.inventario.AuthDto.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+/** Verifica el contrato HTTP real de registro, login, perfil y recuperación. */
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:auth_http_test;DB_CLOSE_DELAY=-1",
+        "spring.jpa.hibernate.ddl-auto=create-drop"
+})
+@AutoConfigureMockMvc
+class AuthControllerIntegrationTest {
+    @Autowired MockMvc mvc;
+    @Autowired ObjectMapper json;
+
+    private String registrar(String username) throws Exception {
+        String body = json.writeValueAsString(new RegistroRequest(
+                "Usuario HTTP", username, username + "@example.test", "ClaveSegura-123"
+        ));
+        String response = mvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.rol").value("OPERADOR"))
+                .andReturn().getResponse().getContentAsString();
+        return json.readTree(response).get("token").asText();
+    }
+
+    @Test
+    void registroLoginYPerfilFuncionanPorHttp() throws Exception {
+        String username = "http-" + System.nanoTime();
+        String token = registrar(username);
+
+        mvc.perform(get("/api/auth/profile").header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.username").value(username))
+                .andExpect(jsonPath("$.rol").value("OPERADOR"));
+
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new LoginRequest(username, "ClaveSegura-123"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.token").isNotEmpty());
+    }
+
+    @Test
+    void endpointsProtegidosRechazanSesionesAusentes() throws Exception {
+        mvc.perform(get("/api/auth/profile")).andExpect(status().isUnauthorized());
+        mvc.perform(put("/api/auth/profile").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new PerfilRequest(
+                                "Nombre Nuevo", "nuevo@example.test", "", ""
+                        ))))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void duplicadosSeRechazanConConflictoHttp() throws Exception {
+        String username = "duplicado-" + System.nanoTime();
+        registrar(username);
+        mvc.perform(post("/api/auth/register").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new RegistroRequest(
+                                "Otro usuario", username, "otro-" + username + "@example.test", "ClaveSegura-123"
+                        ))))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void recuperacionCambiaClaveYRevocaTokenAnterior() throws Exception {
+        String username = "reset-http-" + System.nanoTime();
+        String token = registrar(username);
+        String response = mvc.perform(post("/api/auth/recovery/request")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new RecuperacionRequest(username))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codigoDemo").isNotEmpty())
+                .andReturn().getResponse().getContentAsString();
+        String codigo = json.readTree(response).get("codigoDemo").asText();
+
+        mvc.perform(post("/api/auth/recovery/reset").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new RestablecerRequest(
+                                username, codigo, "ClaveNueva-123"
+                        ))))
+                .andExpect(status().isNoContent());
+
+        mvc.perform(get("/api/auth/profile").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(new LoginRequest(username, "ClaveNueva-123"))))
+                .andExpect(status().isOk());
+    }
+}
