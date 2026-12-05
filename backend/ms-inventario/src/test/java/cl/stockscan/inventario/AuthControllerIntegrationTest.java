@@ -131,4 +131,34 @@ class AuthControllerIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void encargadoDeTrasladosPuedeGuardarSoloUnParDeMovimientosCoherente() throws Exception {
+        String token = loginDemo("ET-001");
+        var estado = (ObjectNode) json.readTree(mvc.perform(get("/api/inventario"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        var existencias = estado.path("datos").path("existencias");
+        for (var item : existencias) {
+            if ("T-01".equals(item.path("tiendaId").asText()) && "P-001".equals(item.path("codigoInterno").asText()))
+                ((ObjectNode) item).put("cantidad", 5);
+            if ("T-02".equals(item.path("tiendaId").asText()) && "P-001".equals(item.path("codigoInterno").asText()))
+                ((ObjectNode) item).put("cantidad", 39);
+        }
+        var movimientos = (com.fasterxml.jackson.databind.node.ArrayNode) estado.path("datos").path("movimientos");
+        movimientos.add(json.createObjectNode().put("id", 1).put("tiendaId", "T-01")
+                .put("productoId", "P-001").put("tipo", "SALIDA").put("cantidad", -3)
+                .put("anterior", 8).put("nuevo", 5).put("usuario", "ET-001")
+                .put("fechaUtc", "2026-12-05T00:00:00Z")
+                .put("motivo", "TR-0001 · Traslado: salida a Tienda Centro"));
+        movimientos.add(json.createObjectNode().put("id", 2).put("tiendaId", "T-02")
+                .put("productoId", "P-001").put("tipo", "ENTRADA").put("cantidad", 3)
+                .put("anterior", 36).put("nuevo", 39).put("usuario", "ET-001")
+                .put("fechaUtc", "2026-12-05T00:00:00Z")
+                .put("motivo", "TR-0001 · Traslado: recepción desde Tienda Norte"));
+
+        mvc.perform(put("/api/inventario").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(estado)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.datos.existencias[0].cantidad").exists());
+    }
+
 }
