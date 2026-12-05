@@ -203,7 +203,7 @@ class StockScanViewModelTest {
 
     @Test fun perfilDeTrasladosNoPuedeEjecutarAccionesDeOperadorOGerencia() {
         vm.establecerSesion(Perfil.TRASLADOS, "ET-001", "Traslados")
-        assertFalse(vm.seleccionarTienda("T-01").not())
+        assertTrue(vm.seleccionarTienda("T-01"))
         assertFalse(vm.registrarMovimiento())
         assertFalse(vm.iniciarConteo())
         assertFalse(vm.cambiarEstadoTienda("T-04"))
