@@ -167,7 +167,7 @@ Documentación de API externa: https://openfoodfacts.github.io/documentation/doc
 8. Iniciar conteo; registrar cantidades y revisar diferencias. Antes de confirmar el stock no cambia; confirmar y verificar en historial y servidor.
 9. Como bodega EB-001, declarar reposición y resolver alerta; no aumenta stock.
 10. Como gerencia, ir a Reportes, generar reporte y recuperar historial.
-11. Como encargado de traslados ET-001, mover 3 unidades de P-001 desde T-01 (8 u.) a T-02 (36 u.). Verificar que queden 5 y 39 unidades, respectivamente, y que el historial muestre la salida y la recepción con el mismo identificador TR.
+11. Como encargado de traslados ET-001, anotar el stock actual de P-001 en T-01 y T-02, mover 3 unidades desde T-01 a T-02 y comprobar que el origen disminuya en 3 y el destino aumente en 3. El historial debe mostrar la salida y la recepción con el mismo identificador TR.
 12. Reiniciar el servidor y la app; comprobar datos guardados. Probar rechazo de modificación obsoleta y modo local independiente.
 
 ### Tests y cobertura
