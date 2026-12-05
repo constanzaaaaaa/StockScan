@@ -123,7 +123,7 @@ class AuthViewModelTest {
         assertEquals("La nueva contraseña debe tener al menos 8 caracteres", vm.uiState.value.error)
         vm.restablecerClave("demo", "123456", "ClaveNueva-123", "otra")
         assertEquals("Las contraseñas no coinciden", vm.uiState.value.error)
-        vm.actualizarPerfil("Nombre", "correo", "", "ClaveNueva-123", "ClaveNueva-123")
+        vm.actualizarPerfil("Nombre", "correo@example.test", "", "ClaveNueva-123", "ClaveNueva-123")
         assertEquals("Ingresa tu contraseña actual", vm.uiState.value.error)
         vm.actualizarPerfil("Nombre", "correo@example.test", "actual", "ClaveNueva-123", "otra")
         assertEquals("Las contraseñas nuevas no coinciden", vm.uiState.value.error)
