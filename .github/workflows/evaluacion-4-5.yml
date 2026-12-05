@@ -31,12 +31,8 @@ jobs:
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
-          if "$SDKMANAGER" --channel=3 "platforms;android-37"; then
-            echo "STOCKSCAN_SDK=37" >> "$GITHUB_ENV"
-          else
-            "$SDKMANAGER" "platforms;android-36"
-            echo "STOCKSCAN_SDK=36" >> "$GITHUB_ENV"
-          fi
+          "$SDKMANAGER" "platforms;android-36"
+          echo "STOCKSCAN_SDK=36" >> "$GITHUB_ENV"
       - name: Crear llave temporal de prueba
         shell: bash
         run: |

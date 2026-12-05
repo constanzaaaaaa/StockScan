@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.room)
 }
 
-val stockscanSdk = providers.gradleProperty("stockscanSdk").orElse("37").get().toInt()
+val stockscanSdk = providers.gradleProperty("stockscanSdk").orElse("36").get().toInt()
 val stockscanHost = providers.gradleProperty("stockscanHost").orElse("10.0.2.2").get()
 
 // Identidad, SDK, opciones de compilación y características de la app.
@@ -70,9 +70,9 @@ dependencies {
     testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")
 
     // Navigation Compose conecta las rutas declaradas en Destinos.kt.
-    val nav_version = "2.10.2"
+    val nav_version = "2.9.5"
     implementation("androidx.navigation:navigation-compose:$nav_version")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.4")
 
     // Persistencia local Room; el DAO queda encapsulado dentro de RoomStockScanRepository.
     implementation(libs.room.runtime)
