@@ -144,6 +144,13 @@ Abre Android Studio, sincroniza y ejecuta en emulador. La rama de evaluación us
 | DELETE | /api/productos/{id}?version=N | 8081 | Eliminar sin stock ni historial |
 | GET | /api/reportes | 8082 | Recuperar reportes históricos |
 | POST | /api/reportes | 8082 | Generar y guardar reporte desde inventario remoto |
+| POST | /api/auth/register | 8081 | Registrar cuenta nueva como OPERADOR |
+| POST | /api/auth/login | 8081 | Iniciar sesión con usuario/correo y contraseña |
+| POST | /api/auth/recovery/request | 8081 | Solicitar código temporal de recuperación |
+| POST | /api/auth/recovery/reset | 8081 | Restablecer contraseña y revocar sesiones |
+| GET | /api/auth/profile | 8081 | Consultar perfil de la sesión |
+| PUT | /api/auth/profile | 8081 | Actualizar nombre/correo o contraseña propia |
+| POST | /api/auth/logout | 8081 | Cerrar sesión y revocar token |
 | GET | https://world.openfoodfacts.org/api/v2/product/{codigo}.json | Open Food Facts | Sugerir nombre, marca y categoría |
 
 Documentación de API externa: https://openfoodfacts.github.io/documentation/docs/Product-Opener/v2/products/get-product-by-code/
@@ -151,14 +158,17 @@ Documentación de API externa: https://openfoodfacts.github.io/documentation/doc
 ### Pruebas de aceptación
 
 1. Iniciar ambos servicios y confirmar etiqueta REMOTO.
-2. Entrar como gerencia GE-001, crear producto sin stock, editarlo y eliminarlo. Reiniciar la app y ver persistencia.
-3. Para Open Food Facts, ingresar un código de alimento de 8 a 14 dígitos (ejemplo: 3017620422003), consultar y validar datos. Se requiere Internet.
-4. Entrar como operador OP-007, seleccionar T-01 y P-001, registrar una entrada de 12: de 8 a 20 en base recién inicializada.
-5. Iniciar conteo; registrar cantidades y revisar diferencias. Antes de confirmar el stock no cambia; confirmar y verificar en historial y servidor.
-6. Como bodega EB-001, declarar reposición y resolver alerta; no aumenta stock.
-7. Como gerencia, ir a Reportes, generar reporte y recuperar historial.
-8. Como encargado de traslados ET-001, mover 3 unidades de P-001 desde T-01 (8 u.) a T-02 (36 u.). Verificar que queden 5 y 39 unidades, respectivamente, y que el historial muestre la salida y la recepción con el mismo identificador TR.
-8. Reiniciar el servidor y la app; comprobar datos guardados. Probar rechazo de modificación obsoleta y modo local independiente.
+2. En el acceso, crear una cuenta nueva con nombre, usuario, correo y contraseña. Confirmar que el servidor le asigna OPERADOR; intentar duplicar el usuario/correo y comprobar el rechazo.
+3. Iniciar sesión con usuario o correo. En **Mi perfil**, modificar nombre/correo y verificar que el rol no se puede editar. Cambiar contraseña solo ingresando la clave actual.
+4. Solicitar recuperación para una cuenta de demostración, usar el código temporal que la API devuelve en este entorno académico y restablecer la contraseña. Confirmar que el token anterior deja de servir y que la clave nueva permite iniciar sesión. La demo no envía correo; el código se entrega explícitamente en pantalla.
+5. Entrar como gerencia GE-001, crear producto sin stock, editarlo y eliminarlo. Reiniciar la app y ver persistencia.
+6. Para Open Food Facts, ingresar un código de alimento de 8 a 14 dígitos (ejemplo: 3017620422003), consultar y validar datos. Se requiere Internet.
+7. Entrar como operador OP-007, seleccionar T-01 y P-001, registrar una entrada de 12: de 8 a 20 en base recién inicializada.
+8. Iniciar conteo; registrar cantidades y revisar diferencias. Antes de confirmar el stock no cambia; confirmar y verificar en historial y servidor.
+9. Como bodega EB-001, declarar reposición y resolver alerta; no aumenta stock.
+10. Como gerencia, ir a Reportes, generar reporte y recuperar historial.
+11. Como encargado de traslados ET-001, mover 3 unidades de P-001 desde T-01 (8 u.) a T-02 (36 u.). Verificar que queden 5 y 39 unidades, respectivamente, y que el historial muestre la salida y la recepción con el mismo identificador TR.
+9. Reiniciar el servidor y la app; comprobar datos guardados. Probar rechazo de modificación obsoleta y modo local independiente.
 
 ### Tests y cobertura
 
