@@ -176,7 +176,8 @@ class StockScanViewModelTest {
         dispatcher.scheduler.runCurrent()
         assertFalse(vm.confirmarConteo())
         assertEquals("El stock cambió durante el conteo; cancela y vuelve a contar", vm.uiState.value.mensaje)
-        assertEquals(0, repo.escrituras)
+        assertEquals(1, repo.escrituras)
+        assertEquals(10, repo.datos.existencias.first { it.tiendaId == "T-01" && it.codigoInterno == "P-001" }.cantidad)
     }
 
     @Test fun bodegaNoPuedeGestionarAlertasDeOtraTiendaNiProductosInexistentes() {
