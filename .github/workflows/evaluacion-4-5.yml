@@ -31,7 +31,12 @@ jobs:
         run: |
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           if [ ! -x "$SDKMANAGER" ]; then SDKMANAGER="$(command -v sdkmanager)"; fi
-          "$SDKMANAGER" "platforms;android-37"
+          if "$SDKMANAGER" --channel=3 "platforms;android-37"; then
+            echo "STOCKSCAN_SDK=37" >> "$GITHUB_ENV"
+          else
+            "$SDKMANAGER" "platforms;android-36"
+            echo "STOCKSCAN_SDK=36" >> "$GITHUB_ENV"
+          fi
       - name: Crear llave temporal de prueba
         shell: bash
         run: |
@@ -40,7 +45,7 @@ jobs:
           mkdir -p firma
           keytool -genkeypair -storetype JKS -keystore firma/stockscan-academica.jks -storepass "$PASSWORD" -keypass "$PASSWORD" -alias stockscan -keyalg RSA -keysize 2048 -validity 365 -dname "CN=StockScan CI Demo,C=CL"
           echo "STOCKSCAN_SIGNING_PASSWORD=$PASSWORD" >> "$GITHUB_ENV"
-      - run: chmod +x gradlew && ./gradlew :app:testDebugUnitTest :app:createDebugUnitTestCoverageReport :app:assembleRelease
+      - run: chmod +x gradlew && ./gradlew -PstockscanSdk=$STOCKSCAN_SDK :app:testDebugUnitTest :app:createDebugUnitTestCoverageReport :app:assembleRelease
       - uses: actions/upload-artifact@v4
         if: always()
         with:

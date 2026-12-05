@@ -124,7 +124,7 @@ mvn spring-boot:run
 
 El primero inicia en el puerto 8081 y el segundo en 8082. Ambos tienen H2 persistente en su carpeta `data/`. Las bases se crean al iniciar; inventario se inicializa con el catálogo original una sola vez.
 
-Abre Android Studio, sincroniza y ejecuta en emulador. Retrofit usa `10.0.2.2` (host del emulador). La cabecera de la app muestra REMOTO o LOCAL. Para un teléfono físico por USB, usa `adb reverse tcp:8081 tcp:8081` y `adb reverse tcp:8082 tcp:8082`, y compila con `-PstockscanHost=127.0.0.1`.
+Abre Android Studio, sincroniza y ejecuta en emulador. La configuración original usa SDK 37, que debe instalarse desde SDK Manager. Si no está disponible, se puede intentar compilar con `-PstockscanSdk=36` (sujeto a compatibilidad de las dependencias). Retrofit usa `10.0.2.2` (host del emulador). La cabecera de la app muestra REMOTO o LOCAL. Para un teléfono físico por USB, usa `adb reverse tcp:8081 tcp:8081` y `adb reverse tcp:8082 tcp:8082`, y compila con `-PstockscanHost=127.0.0.1`.
 
 ### Endpoints
 

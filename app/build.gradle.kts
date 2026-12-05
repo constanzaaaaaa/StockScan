@@ -6,19 +6,20 @@ plugins {
     alias(libs.plugins.room)
 }
 
+val stockscanSdk = providers.gradleProperty("stockscanSdk").orElse("37").get().toInt()
 val stockscanHost = providers.gradleProperty("stockscanHost").orElse("10.0.2.2").get()
 
 // Identidad, SDK, opciones de compilación y características de la app.
 android {
     namespace = "com.example.stockscan"
     compileSdk {
-        version = release(37)
+        version = release(stockscanSdk)
     }
 
     defaultConfig {
         applicationId = "com.example.stockscan"
         minSdk = 24
-        targetSdk = 37
+        targetSdk = stockscanSdk
         versionCode = 1
         versionName = "1.0"
 
