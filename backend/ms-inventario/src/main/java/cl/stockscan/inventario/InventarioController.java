@@ -85,7 +85,7 @@ public class InventarioController {
             var movimientosNuevos = nuevo.movimientos().stream()
                     .filter(m -> !anterior.movimientos().contains(m)).toList();
             for (var m : movimientosNuevos) {
-                if (!actor.getUsername().equals(m.usuario()) ||
+                if (!actor.getUsername().equals(m.usuario()) || m.cantidad() == 0 ||
                         !List.of("ENTRADA", "SALIDA", "AJUSTE", "CONTEO").contains(m.tipo())) denegar();
             }
             var alertasNuevas = nuevo.alertas().stream()
