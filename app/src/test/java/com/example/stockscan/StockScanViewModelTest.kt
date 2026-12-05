@@ -73,7 +73,7 @@ class StockScanViewModelTest {
         assertEquals(0, repo.escrituras)
     }
     @Test fun crudGerencialSinEliminarHistorial() {
-        vm.seleccionarPerfil(Perfil.GERENCIAL)
+        vm.establecerSesion(Perfil.GERENCIAL, "GE-001", "Gerencia de prueba")
         assertFalse(vm.guardarProducto("", "X", "1234", "Test", "", "1"))
         assertFalse(vm.guardarProducto("", "Nuevo", "2015", "Test", "", "1"))
         assertTrue(vm.guardarProducto("", "Nuevo", "1234", "Test", "", "1"))
@@ -91,7 +91,7 @@ class StockScanViewModelTest {
         assertTrue(repo.datos.tiendas.last().habilitada)
     }
     @Test fun bodegaGestionaAlertasSinSumarStock() {
-        vm.seleccionarPerfil(Perfil.BODEGA)
+        vm.establecerSesion(Perfil.BODEGA, "EB-001", "Encargado de bodega")
         assertFalse(vm.seleccionarTienda("T-04"))
         assertTrue(vm.seleccionarTienda("T-01"))
         assertFalse(vm.declararReposicion("P-001", ""))
