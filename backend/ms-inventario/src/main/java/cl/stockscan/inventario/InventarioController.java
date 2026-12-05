@@ -141,7 +141,7 @@ public class InventarioController {
                     salida.cantidad() + entrada.cantidad() != 0 ||
                     !salida.fechaUtc().equals(entrada.fechaUtc()) ||
                     !salida.motivo().startsWith("TR-") || !entrada.motivo().startsWith("TR-") ||
-                    !salida.motivo().substringBefore(" · ").equals(entrada.motivo().substringBefore(" · "))) denegar();
+                    !salida.motivo().split(" · ", 2)[0].equals(entrada.motivo().split(" · ", 2)[0])) denegar();
             validarStockConMovimientos(anterior, nuevo, movimientosNuevos);
             return;
         }
