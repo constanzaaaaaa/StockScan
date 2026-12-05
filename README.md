@@ -2,7 +2,7 @@
 
 **Proyecto Android Studio en Kotlin y Jetpack Compose**, basado en los ejemplos de clases y en la documentación del caso DSY1105.
 
-> **Estado:** continuación para las evaluaciones 4 y 5. Android conserva MVVM y Room; se incorporan dos microservicios Spring Boot, Retrofit, consulta externa Open Food Facts y pruebas. Compilación y cobertura pendientes de validar en el entorno Android.
+> **Estado:** continuación para las evaluaciones 4 y 5. Android conserva MVVM y Room; se incorporan dos microservicios Spring Boot, Retrofit, consulta externa REST Countries y pruebas. Compilación y cobertura pendientes de validar en el entorno Android.
 
 ## Abrir y ejecutar
 
@@ -98,7 +98,7 @@ Los datos de demostración se insertan una sola vez cuando la base de datos est�
 - El servidor utiliza datos ficticios; credenciales de demostración, sin autenticación de producción. Los servicios solo escuchan en localhost.
 - Las fotografías continúan en almacenamiento local; no se sincronizan.
 - El conteo es temporal hasta que se confirma. El servidor guarda stock, movimientos y alertas conjuntamente; se usa una versión para rechazar escrituras obsoletas. El botón Actualizar inventario remoto recupera cambios de otras sesiones al instante sin interrumpir un conteo.
-- La API externa solo sugiere datos del formulario; no guarda nada automáticamente. Open Food Facts cubre alimentos, no todo el catálogo.
+- REST Countries muestra información pública de Chile (capital, región, subregión y población) en el selector de tiendas. Es informativa y no modifica inventario ni datos de los microservicios propios.
 - Los reportes remotos se guardan como históricos en una segunda base H2. No se exportan a Excel/CSV.
 - La compilación, ejecución en emulador, cobertura del 80% y APK firmado deben verificarse antes de entregar.
 
@@ -154,9 +154,9 @@ Abre Android Studio, sincroniza y ejecuta en emulador. La rama de evaluación us
 | GET | /api/auth/profile | 8081 | Consultar perfil de la sesión |
 | PUT | /api/auth/profile | 8081 | Actualizar nombre/correo o contraseña propia |
 | POST | /api/auth/logout | 8081 | Cerrar sesión y revocar token |
-| GET | https://world.openfoodfacts.org/api/v2/product/{codigo}.json | Open Food Facts | Sugerir nombre, marca y categoría |
+| GET | https://restcountries.com/v3.1/name/Chile?fullText=true&fields=name,capital,region,subregion,population,cca2 | REST Countries | Mostrar capital, región, subregión y población de Chile en el selector de tiendas |
 
-Documentación de API externa: https://openfoodfacts.github.io/documentation/docs/Product-Opener/v2/products/get-product-by-code/
+Documentación de API externa: https://restcountries.com/
 
 ### Pruebas de aceptación
 
@@ -165,7 +165,7 @@ Documentación de API externa: https://openfoodfacts.github.io/documentation/doc
 3. Iniciar sesión con usuario o correo. En **Mi perfil**, modificar nombre/correo y verificar que el rol no se puede editar. Cambiar contraseña solo ingresando la clave actual.
 4. Solicitar recuperación para una cuenta de demostración, usar el código temporal que la API devuelve en este entorno académico y restablecer la contraseña. Confirmar que el token anterior deja de servir y que la clave nueva permite iniciar sesión. La demo no envía correo; el código se entrega explícitamente en pantalla.
 5. Entrar como gerencia GE-001, crear producto sin stock, editarlo y eliminarlo. Reiniciar la app y ver persistencia.
-6. Para Open Food Facts, ingresar un código de alimento de 8 a 14 dígitos (ejemplo: 3017620422003), consultar y validar datos. Se requiere Internet.
+6. En el selector de tiendas, comprobar que REST Countries muestre el nombre de Chile, su capital, región, subregión y población. Probar también la opción de actualizar y el mensaje de error si no hay conexión.
 7. Entrar como operador OP-007, seleccionar T-01 y P-001, registrar una entrada de 12: de 8 a 20 en base recién inicializada.
 8. Iniciar conteo; registrar cantidades y revisar diferencias. Antes de confirmar el stock no cambia; confirmar y verificar en historial y servidor.
 9. Como bodega EB-001, declarar reposición y resolver alerta; no aumenta stock.

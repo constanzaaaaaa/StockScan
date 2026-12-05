@@ -2,7 +2,6 @@ package com.example.stockscan.remote
 
 import com.example.stockscan.model.Producto
 import com.example.stockscan.repository.InventarioPersistido
-import com.google.gson.annotations.SerializedName
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
@@ -25,17 +24,6 @@ interface InventarioApi {
 interface ReportesApi {
     @GET("api/reportes") suspend fun listar(): List<ReporteRemoto>
     @POST("api/reportes") suspend fun generar(): ReporteRemoto
-}
-
-data class ProductoExterno(
-    @SerializedName("product_name") val nombre: String?,
-    @SerializedName("brands") val marca: String?,
-    @SerializedName("categories") val categorias: String?
-)
-data class RespuestaExterna(val status: Int, val product: ProductoExterno?)
-interface CatalogoExternoApi {
-    @GET("api/v2/product/{codigo}.json")
-    suspend fun buscar(@Path("codigo") codigo: String, @Query("fields") campos: String = "product_name,brands,categories"): RespuestaExterna
 }
 
 object RetrofitService {
@@ -64,7 +52,7 @@ object RetrofitService {
     val inventario: InventarioApi by lazy { crear(com.example.stockscan.BuildConfig.INVENTARIO_URL).create(InventarioApi::class.java) }
     val auth: AuthApi by lazy { crear(com.example.stockscan.BuildConfig.INVENTARIO_URL).create(AuthApi::class.java) }
     val reportes: ReportesApi by lazy { crear(com.example.stockscan.BuildConfig.REPORTES_URL).create(ReportesApi::class.java) }
-    val externo: CatalogoExternoApi by lazy {
-        crear("https://world.openfoodfacts.org/", true).create(CatalogoExternoApi::class.java)
+    val paises: RestCountriesApi by lazy {
+        crear("https://restcountries.com/", true).create(RestCountriesApi::class.java)
     }
 }

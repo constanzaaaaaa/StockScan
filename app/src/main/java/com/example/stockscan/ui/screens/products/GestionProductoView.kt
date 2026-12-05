@@ -80,8 +80,6 @@ fun GestionProductoView(navController: NavController, viewModel: StockScanViewMo
             minimo = p?.stockMinimo?.toString() ?: "0"
         ))
     }
-    var consultaExterna by remember(e.productoId) { mutableStateOf(false) }
-    var mensajeExterno by remember(e.productoId) { mutableStateOf<String?>(null) }
     var confirmarEliminar by remember { mutableStateOf(false) }
     Pantalla(navController, viewModel, if (p == null) "Crear producto" else "Editar · ${p.codigoInterno}") {
         if (e.perfil != Perfil.GERENCIAL) { Text("Acceso exclusivo de gerencia"); return@Pantalla }
@@ -103,32 +101,6 @@ fun GestionProductoView(navController: NavController, viewModel: StockScanViewMo
             supportingText = { formulario.errorBarras?.let { Text(it) } },
             modifier = Modifier.fillMaxWidth()
         )
-        OutlinedButton(onClick = {
-            val codigo = formulario.barras
-            consultaExterna = true
-            mensajeExterno = null
-            scope.launch {
-                try {
-                    val externo = viewModel.consultarProductoExterno(codigo)
-                    if (formulario.barras != codigo) return@launch
-                    if (externo != null) {
-                        formulario = formulario.copy(
-                            nombre = externo.nombre?.takeIf { it.isNotBlank() } ?: formulario.nombre,
-                            categoria = externo.categorias?.substringBefore(',')?.takeIf { it.isNotBlank() } ?: formulario.categoria,
-                            errorNombre = null, errorCategoria = null
-                        )
-                        mensajeExterno = "Open Food Facts · " + (externo.marca ?: "Sin marca") +
-                            ". Revisa los datos antes de guardar."
-                    } else mensajeExterno = "No se encontró en Open Food Facts. Completa los datos manualmente."
-                } catch (error: CancellationException) {
-                    throw error
-                } catch (error: Exception) {
-                    mensajeExterno = "No se pudo consultar la API externa. Puedes continuar manualmente."
-                } finally { consultaExterna = false }
-            }
-        }, enabled = formulario.barras.length in 8..14 && !consultaExterna && !e.guardando,
-            modifier = Modifier.fillMaxWidth()) { Text(if (consultaExterna) "Consultando…" else "Consultar Open Food Facts") }
-        mensajeExterno?.let { Text(it) }
         OutlinedTextField(
             value = formulario.categoria,
             onValueChange = { formulario = formulario.copy(categoria = it, errorCategoria = null) },
@@ -217,7 +189,7 @@ fun GestionProductoView(navController: NavController, viewModel: StockScanViewMo
                     }
                 }
             }
-        }, habilitado = !guardandoFoto && !consultaExterna && !e.guardando && e.inventarioListo)
+        }, habilitado = !guardandoFoto && !e.guardando && e.inventarioListo)
         if (p != null) OutlinedButton(onClick = { confirmarEliminar = true },
             enabled = !e.guardando && e.inventarioListo, modifier = Modifier.fillMaxWidth()) { Text("Eliminar producto") }
     }

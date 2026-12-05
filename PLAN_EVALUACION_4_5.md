@@ -7,7 +7,7 @@ Las tareas siguientes son propuestas para registrar en Trello y asignarlas realm
 |---|---|---|
 | Integración de inventario y conteo | Valentina | Probar flujo y documentar cambios |
 | CRUD de catálogo y servicio de reportes | Constanza | Probar endpoints y persistencia |
-| API externa y validación del formulario | Ambas | Capturas de consulta y guardado |
+| Integración REST Countries y validación de formularios | Ambas | Capturas de consulta y guardado |
 | Pruebas JUnit y cobertura | Ambas | Informe real de cobertura y tests |
 | APK firmado y README | Ambas | APK, huella del certificado y captura |
 | Defensa técnica individual | Cada integrante | Practicar modificaciones sin apoyo |
@@ -18,7 +18,7 @@ Las tareas siguientes son propuestas para registrar en Trello y asignarlas realm
 2. Explicar MVVM: View → StockScanViewModel → StockScanRepository → Retrofit → Spring Boot → H2. Room queda disponible como modo local separado.
 3. Mostrar entidades, DTO, Repository, Service y Controller del backend.
 4. Crear, editar y eliminar un producto sin stock desde Gestión. Explicar la versión de concurrencia.
-5. Mostrar Open Food Facts, que solo sugiere datos y no modifica el inventario.
+5. Mostrar la tarjeta de REST Countries en el selector de tiendas y explicar que consulta datos públicos de Chile sin modificar el inventario ni los microservicios propios.
 6. Ejecutar un conteo: las cantidades son temporales hasta confirmar; la confirmación guarda existencias y auditoría.
 7. Ejecutar tests con JUnit y abrir el informe de cobertura.
 8. Mostrar el APK firmado con la llave académica; explicar la configuración Gradle.
@@ -28,7 +28,7 @@ Las tareas siguientes son propuestas para registrar en Trello y asignarlas realm
 
 - [ ] Ejecutar app y ambos servicios sin errores.
 - [ ] Confirmar GET/POST/PUT/DELETE y persistencia tras reinicio.
-- [ ] Probar API externa, manejo de errores y cámara.
+- [ ] Probar REST Countries, manejo de errores de conexión y cámara.
 - [ ] Ejecutar tests y comprobar al menos 80% de lógica, agregar más casos si falta.
 - [ ] Generar APK firmado y verificar con apksigner; guardar capturas reales.
 - [ ] Completar nombres oficiales, evidencias Trello y commits de ambos integrantes.
