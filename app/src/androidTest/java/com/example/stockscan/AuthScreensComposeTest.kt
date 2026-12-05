@@ -39,7 +39,7 @@ class AuthScreensComposeTest {
         override suspend fun registrar(nombre: String, username: String, email: String, clave: String) = cuenta
         override suspend fun solicitarRecuperacion(identificador: String) =
             RecuperacionResponse("Código de demostración", "123456", 600)
-        override suspend fun restablecerClave(identificador: String, codigo: String, nuevaClave) = Unit
+        override suspend fun restablecerClave(identificador: String, codigo: String, nuevaClave: String) = Unit
         override suspend fun actualizarPerfil(nombre: String, email: String, claveActual: String, nuevaClave: String) = cuenta
         override suspend fun cerrarSesion() = Unit
     }
