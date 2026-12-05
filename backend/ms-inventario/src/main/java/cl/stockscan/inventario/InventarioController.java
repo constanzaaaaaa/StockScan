@@ -30,7 +30,11 @@ public class InventarioController {
             @RequestBody Estado estado) {
         UsuarioEntity actor = auth.requerirRoles(authorization, "OPERADOR", "BODEGA", "GERENCIAL", "TRASLADOS");
         Datos anterior = servicio.obtener().datos();
-        validarPermisoInventario(actor, anterior, estado == null ? null : estado.datos());
+        Datos nuevo = estado == null ? null : estado.datos();
+        if (nuevo == null) throw new org.springframework.web.server.ResponseStatusException(
+                HttpStatus.BAD_REQUEST, "Inventario incompleto");
+        InventarioService.validar(nuevo);
+        validarPermisoInventario(actor, anterior, nuevo);
         return servicio.guardar(estado);
     }
 
