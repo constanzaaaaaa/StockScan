@@ -85,6 +85,10 @@ fun Pantalla(
                 Text("DEMO ACADÉMICA · ${e.persistencia}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (e.persistencia.startsWith("REMOTO")) {
+                    OutlinedButton(onClick = viewModel::recargarInventario, enabled = !e.guardando && e.conteo == null,
+                        modifier = Modifier.fillMaxWidth()) { Text("Actualizar inventario remoto") }
+                }
                 if (e.guardando) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                     Text("Guardando cambios…", style = MaterialTheme.typography.labelSmall)

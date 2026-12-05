@@ -113,6 +113,18 @@ class StockScanViewModelTest {
         assertFalse(vm.uiState.value.guardando)
         assertEquals(0, repo.escrituras)
     }
+    @Test fun recargaDatosDeOtraSesion() {
+        operador()
+        repo.datos = repo.datos.copy(existencias = repo.datos.existencias.map {
+            if (it.tiendaId == "T-01" && it.codigoInterno == "P-001") it.copy(cantidad = 25) else it
+        })
+        vm.recargarInventario()
+        dispatcher.scheduler.runCurrent()
+        assertEquals(25, vm.uiState.value.stockDe(DatosDemo.productos.first()))
+        assertTrue(vm.iniciarConteo())
+        vm.recargarInventario()
+        assertNotNull(vm.uiState.value.conteo)
+    }
     @Test fun busquedaYPermisos() {
         assertFalse(vm.ingresar())
         operador()

@@ -91,7 +91,7 @@ Los datos de demostración se insertan una sola vez cuando la base de datos est�
 - El servidor es la fuente de verdad cuando ambos modos están disponibles. Si no se puede conectar al inicio, la app usa el inventario local Room **independiente**, sin subir ni mezclar datos al servidor automáticamente.
 - El servidor utiliza datos ficticios; credenciales de demostración, sin autenticación de producción. Los servicios solo escuchan en localhost.
 - Las fotografías continúan en almacenamiento local; no se sincronizan.
-- El conteo es temporal hasta que se confirma. El servidor guarda stock, movimientos y alertas conjuntamente; se usa una versión para rechazar escrituras obsoletas.
+- El conteo es temporal hasta que se confirma. El servidor guarda stock, movimientos y alertas conjuntamente; se usa una versión para rechazar escrituras obsoletas. El botón Actualizar inventario remoto recupera cambios de otras sesiones al instante sin interrumpir un conteo.
 - La API externa solo sugiere datos del formulario; no guarda nada automáticamente. Open Food Facts cubre alimentos, no todo el catálogo.
 - Los reportes remotos se guardan como históricos en una segunda base H2. No se exportan a Excel/CSV.
 - La compilación, ejecución en emulador, cobertura del 80% y APK firmado deben verificarse antes de entregar.

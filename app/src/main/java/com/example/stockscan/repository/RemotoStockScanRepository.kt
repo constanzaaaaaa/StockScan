@@ -26,6 +26,13 @@ class RemotoStockScanRepository(
         }
     }
 
+    override suspend fun recargarInventario(): InventarioPersistido {
+        if (modoLocal) return local.cargarInventario()
+        val recibido = api.obtener()
+        remoto = recibido
+        return recibido.datos
+    }
+
     override suspend fun guardarInventario(datos: InventarioPersistido) {
         if (modoLocal) {
             local.guardarInventario(datos)

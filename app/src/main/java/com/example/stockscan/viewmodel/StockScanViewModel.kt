@@ -59,6 +59,33 @@ class StockScanViewModel(
         movimientos = datos.movimientos, alertas = datos.alertas
     )
 
+    /** Recupera cambios hechos en otra sesión sin reemplazar un conteo en curso. */
+    fun recargarInventario() {
+        val actual = _uiState.value
+        if (actual.guardando || actual.conteo != null) {
+            aviso("Termina el guardado o el conteo antes de actualizar")
+            return
+        }
+        _uiState.update { it.copy(guardando = true) }
+        viewModelScope.launch {
+            try {
+                val datos = repository.recargarInventario()
+                _uiState.update { e ->
+                    conInventario(e, datos).copy(
+                        guardando = false, inventarioListo = true, persistencia = repository.modo,
+                        productoId = e.productoId?.takeIf { id -> datos.productos.any { it.codigoInterno == id } },
+                        tiendaId = e.tiendaId?.takeIf { id -> datos.tiendas.any { it.id == id && it.habilitada } },
+                        mensaje = "Inventario actualizado"
+                    )
+                }
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                _uiState.update { it.copy(guardando = false, mensaje = "No se pudo actualizar el inventario") }
+            }
+        }
+    }
+
     private fun disponible(): Boolean {
         if (!_uiState.value.inventarioListo || _uiState.value.guardando) {
             aviso("Espera a que termine la carga o el guardado")
@@ -85,7 +112,7 @@ class StockScanViewModel(
                     conInventario(it, inventario(anterior)).copy(guardando = false,
                         conteo = anterior.conteo,
                         inventarioListo = !remoto,
-                        mensaje = if (remoto) "Guardado remoto no confirmado. Reinicia la app para consultar el servidor."
+                        mensaje = if (remoto) "Guardado remoto no confirmado. Actualiza el inventario para consultar el servidor."
                         else "No se guardaron los cambios locales.")
                 }
             }

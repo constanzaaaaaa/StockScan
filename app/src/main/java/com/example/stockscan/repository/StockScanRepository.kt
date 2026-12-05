@@ -25,6 +25,7 @@ interface StockScanRepository {
     val modo: String get() = "LOCAL · Room"
     /** Entrega al ViewModel las entidades guardadas en el dispositivo. */
     suspend fun cargarInventario(): InventarioPersistido
+    suspend fun recargarInventario(): InventarioPersistido = cargarInventario()
     /** Recibe los datos de negocio que deben persistir entre sesiones. */
     suspend fun guardarInventario(datos: InventarioPersistido)
 }
