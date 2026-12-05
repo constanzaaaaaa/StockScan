@@ -137,4 +137,78 @@ class StockScanViewModelTest {
         vm.cerrarSesion()
         assertNull(vm.uiState.value.tiendaId)
     }
+    @Test fun seleccionYCodigoRechazanDatosInvalidos() {
+        assertFalse(vm.seleccionarTienda("T-404"))
+        assertFalse(vm.seleccionarTienda("T-04"))
+        assertFalse(vm.buscarCodigo())
+        vm.onCodigoManualChange("20A15")
+        assertEquals("2015", vm.uiState.value.codigoManual)
+        assertTrue(vm.buscarCodigo())
+        assertEquals("P-001", vm.uiState.value.productoId)
+        assertFalse(vm.codigoEscaneado("999999"))
+        assertEquals("Producto no encontrado; revisa el código", vm.uiState.value.mensaje)
+    }
+
+    @Test fun conteoRechazaLecturaSinSesionYDespuesDeBloquearse() {
+        operador()
+        assertFalse(vm.leerEnConteo("2015"))
+        assertTrue(vm.iniciarConteo())
+        assertFalse(vm.leerEnConteo("999"))
+        assertTrue(vm.leerEnConteo("2015"))
+        vm.fijarCantidad("P-002", "24")
+        vm.fijarCantidad("P-003", "40")
+        assertTrue(vm.revisarConteo())
+        assertFalse(vm.leerEnConteo("2015"))
+        vm.fijarCantidad("P-001", "9")
+        assertEquals(1, vm.uiState.value.conteo?.contados?.get("P-001"))
+    }
+
+    @Test fun conteoDetectaCambiosExternosAntesDeConfirmar() {
+        operador()
+        assertTrue(vm.iniciarConteo())
+        vm.fijarCantidad("P-001", "9")
+        vm.fijarCantidad("P-002", "24")
+        vm.fijarCantidad("P-003", "40")
+        assertTrue(vm.revisarConteo())
+        repo.datos = repo.datos.copy(existencias = repo.datos.existencias.map {
+            if (it.tiendaId == "T-01" && it.codigoInterno == "P-001") it.copy(cantidad = 10) else it
+        })
+        assertFalse(vm.confirmarConteo())
+        assertEquals("El stock cambió durante el conteo; cancela y vuelve a contar", vm.uiState.value.mensaje)
+        assertEquals(0, repo.escrituras)
+    }
+
+    @Test fun bodegaNoPuedeGestionarAlertasDeOtraTiendaNiProductosInexistentes() {
+        vm.establecerSesion(Perfil.OPERADOR, "OP-007", "Operador")
+        assertFalse(vm.declararReposicion("P-001", "Pedido"))
+        vm.establecerSesion(Perfil.BODEGA, "EB-001", "Bodega")
+        assertFalse(vm.declararReposicion("P-404", "Pedido"))
+        assertFalse(vm.declararReposicion("P-001", "   "))
+        assertFalse(vm.cambiarEstadoTienda("T-04"))
+        vm.resolverAlerta(1)
+        assertTrue(repo.datos.alertas.isEmpty())
+        assertFalse(vm.eliminarProducto("P-404"))
+    }
+
+    @Test fun catalogoValidaBarrasCategoriaMinimoYDuplicados() {
+        vm.establecerSesion(Perfil.GERENCIAL, "GE-001", "Gerencia")
+        assertFalse(vm.guardarProducto("", "Producto nuevo", "abc", "Test", "", "1"))
+        assertFalse(vm.guardarProducto("", "Producto nuevo", "1234", "", "", "1"))
+        assertFalse(vm.guardarProducto("", "Producto nuevo", "1234", "Test", "", "-1"))
+        assertFalse(vm.guardarProducto("", "Producto nuevo", "2015", "Test", "", "1"))
+        assertFalse(vm.guardarProducto("P-404", "Producto nuevo", "1234", "Test", "", "1"))
+        assertFalse(vm.eliminarProducto("P-404"))
+        assertEquals(0, repo.escrituras)
+    }
+
+    @Test fun perfilDeTrasladosNoPuedeEjecutarAccionesDeOperadorOGerencia() {
+        vm.establecerSesion(Perfil.TRASLADOS, "ET-001", "Traslados")
+        assertFalse(vm.seleccionarTienda("T-01").not())
+        assertFalse(vm.registrarMovimiento())
+        assertFalse(vm.iniciarConteo())
+        assertFalse(vm.cambiarEstadoTienda("T-04"))
+        assertFalse(vm.guardarProducto("", "Nuevo producto", "1234", "Test", "", "1"))
+        assertEquals(0, repo.escrituras)
+    }
+
 }
