@@ -173,6 +173,8 @@ class StockScanViewModelTest {
         repo.datos = repo.datos.copy(existencias = repo.datos.existencias.map {
             if (it.tiendaId == "T-01" && it.codigoInterno == "P-001") it.copy(cantidad = 10) else it
         })
+        vm.recargarInventario()
+        dispatcher.scheduler.runCurrent()
         assertFalse(vm.confirmarConteo())
         assertEquals("El stock cambió durante el conteo; cancela y vuelve a contar", vm.uiState.value.mensaje)
         assertEquals(0, repo.escrituras)
