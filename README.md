@@ -168,7 +168,7 @@ Documentación de API externa: https://openfoodfacts.github.io/documentation/doc
 9. Como bodega EB-001, declarar reposición y resolver alerta; no aumenta stock.
 10. Como gerencia, ir a Reportes, generar reporte y recuperar historial.
 11. Como encargado de traslados ET-001, mover 3 unidades de P-001 desde T-01 (8 u.) a T-02 (36 u.). Verificar que queden 5 y 39 unidades, respectivamente, y que el historial muestre la salida y la recepción con el mismo identificador TR.
-9. Reiniciar el servidor y la app; comprobar datos guardados. Probar rechazo de modificación obsoleta y modo local independiente.
+12. Reiniciar el servidor y la app; comprobar datos guardados. Probar rechazo de modificación obsoleta y modo local independiente.
 
 ### Tests y cobertura
 
@@ -182,6 +182,12 @@ En Linux/macOS:
 
 ```bash
 ./gradlew :app:testDebugUnitTest :app:createDebugUnitTestCoverageReport
+```
+
+Para ejecutar las pruebas instrumentadas de Room en un emulador iniciado:
+
+```bash
+./gradlew connectedDebugAndroidTest
 ```
 
 Abrir el informe de cobertura generado en `app/build/reports/` y comprobar el porcentaje del código lógico (modelo, ViewModel y Repository). Las pruebas incluyen reglas de stock, formularios, conteo, permisos, alertas, CRUD, rechazo de guardado y Retrofit con MockWebServer. No se declara un 80% sin ejecutar y medir.
