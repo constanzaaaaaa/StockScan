@@ -5,6 +5,11 @@ on:
     branches: [evaluacion-4-5]
 permissions:
   contents: read
+
+# Evita que cada commit dispare compilaciones simultáneas y agote el límite de Maven Central.
+concurrency:
+  group: stockscan-evaluacion-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   backend:
     runs-on: ubuntu-latest
