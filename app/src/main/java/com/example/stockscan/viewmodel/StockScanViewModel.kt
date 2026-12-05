@@ -96,8 +96,8 @@ class StockScanViewModel(
 
     /** Guarda una operación a la vez; si falla, restaura el inventario y avisa. */
     private fun aplicarCambio(
-        cambio: (StockScanModel) -> StockScanModel,
-        alGuardar: () -> Unit = {}
+        alGuardar: () -> Unit = {},
+        cambio: (StockScanModel) -> StockScanModel
     ): Boolean {
         if (!disponible()) return false
         val anterior = _uiState.value
