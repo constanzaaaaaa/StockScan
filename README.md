@@ -193,6 +193,19 @@ La clave queda incorporada en el APK de demostración al compilar. No es una pro
 
 ### Tests y cobertura
 
+La suite Android local contiene **24 funciones JUnit `@Test`**: casos agrupados por funcionalidad (cuentas, formularios, modelo, ViewModel, traslados, persistencia e integraciones). Se conservan los subescenarios y sus aserciones originales; los casos con dependencias simuladas se reinicializan entre subescenarios. Los 6 tests instrumentados de Room/Compose y los 18 casos del backend son independientes y no se incluyen en los 24.
+
+La organización sigue las guías docentes de JUnit, aislamiento de dependencias, control de corrutinas y JaCoCo. Los repositorios simulados se implementan con fakes y MockWebServer en lugar de añadir MockK. Los tests UI existentes se ejecutan instrumentados, no con Robolectric. Una agrupación reduce los resultados individuales de JUnit, no la cantidad de reglas verificadas; si un subescenario falla, el resto de su grupo no se ejecuta.
+
+Para repetir sin reutilizar resultados en Windows:
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest :app:createDebugUnitTestCoverageReport --rerun-tasks
+```
+
+No se modifica el denominador de cobertura ni las clases de producción. El resultado de cobertura debe verificarse después de la reorganización.
+
+
 En Windows, desde la raíz:
 
 ```powershell

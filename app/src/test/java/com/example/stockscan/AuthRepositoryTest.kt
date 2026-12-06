@@ -54,7 +54,7 @@ class AuthRepositoryTest {
 
     @After fun limpiar() { SesionActiva.limpiar() }
 
-    @Test fun loginYRegistroGuardanElTokenYNormalizanDatos() {
+    private fun loginYRegistroGuardanElTokenYNormalizanDatos() {
         val login = kotlinx.coroutines.runBlocking { repo.ingresar(" demo ", "Clave-123") }
         assertEquals("token", SesionActiva.token)
         assertEquals("demo", api.ultimoLogin?.identificador)
@@ -77,7 +77,7 @@ class AuthRepositoryTest {
         assertNull(SesionActiva.token)
     }
 
-    @Test fun actualizarPerfilConservaTokenSiLaRespuestaNoIncluyeUno() {
+    private fun actualizarPerfilConservaTokenSiLaRespuestaNoIncluyeUno() {
         SesionActiva.establecer("token-anterior")
         api.respuesta = api.respuesta.copy(token = null)
         kotlinx.coroutines.runBlocking {
@@ -87,14 +87,14 @@ class AuthRepositoryTest {
         assertEquals("Nombre", api.ultimoPerfil?.nombre)
     }
 
-    @Test fun actualizarPerfilReemplazaTokenSiServidorLoRota() {
+    private fun actualizarPerfilReemplazaTokenSiServidorLoRota() {
         SesionActiva.establecer("token-anterior")
         api.respuesta = api.respuesta.copy(token = "token-nuevo")
         kotlinx.coroutines.runBlocking { repo.actualizarPerfil("Nombre", "correo@example.test", "", "") }
         assertEquals("token-nuevo", SesionActiva.token)
     }
 
-    @Test fun cerrarSesionLimpiaTokenInclusoSiElServidorFalla() {
+    private fun cerrarSesionLimpiaTokenInclusoSiElServidorFalla() {
         SesionActiva.establecer("token")
         api.errorLogout = true
         assertThrows(IllegalStateException::class.java) {
@@ -104,8 +104,26 @@ class AuthRepositoryTest {
         assertNull(SesionActiva.token)
     }
 
-    @Test fun cerrarSesionSinTokenNoLlamaAlServidor() {
+    private fun cerrarSesionSinTokenNoLlamaAlServidor() {
         kotlinx.coroutines.runBlocking { repo.cerrarSesion() }
         assertFalse(api.logoutLlamado)
+    }
+
+    // Casos agrupados por funcionalidad. Cada subescenario conserva sus aserciones.
+    @Test
+    fun sesionNormalizaCredencialesGestionaTokensYCierraSesion() {
+        loginYRegistroGuardanElTokenYNormalizanDatos()
+        limpiar()
+        preparar()
+        actualizarPerfilConservaTokenSiLaRespuestaNoIncluyeUno()
+        limpiar()
+        preparar()
+        actualizarPerfilReemplazaTokenSiServidorLoRota()
+        limpiar()
+        preparar()
+        cerrarSesionLimpiaTokenInclusoSiElServidorFalla()
+        limpiar()
+        preparar()
+        cerrarSesionSinTokenNoLlamaAlServidor()
     }
 }

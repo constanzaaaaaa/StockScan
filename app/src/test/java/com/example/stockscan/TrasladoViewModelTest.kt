@@ -16,7 +16,7 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TrasladoViewModelTest {
-    private val dispatcher = StandardTestDispatcher()
+    private lateinit var dispatcher: kotlinx.coroutines.test.TestDispatcher
     private lateinit var repository: Memoria
     private lateinit var viewModel: StockScanViewModel
 
@@ -37,6 +37,7 @@ class TrasladoViewModelTest {
 
     @Before
     fun preparar() {
+        dispatcher = StandardTestDispatcher()
         Dispatchers.setMain(dispatcher)
         repository = Memoria()
         viewModel = StockScanViewModel(repository)
@@ -56,8 +57,7 @@ class TrasladoViewModelTest {
         viewModel.onTrasladoCantidadChange(cantidad)
     }
 
-    @Test
-    fun trasladoActualizaOrigenDestinoYRegistraDosMovimientos() {
+    private fun trasladoActualizaOrigenDestinoYRegistraDosMovimientos() {
         prepararTraslado()
         assertNull(viewModel.errorTraslado())
         assertTrue(viewModel.registrarTraslado())
@@ -84,8 +84,7 @@ class TrasladoViewModelTest {
         assertNull(viewModel.uiState.value.trasladoProductoId)
     }
 
-    @Test
-    fun rechazaMismoOrigenYDestinoYStockInsuficiente() {
+    private fun rechazaMismoOrigenYDestinoYStockInsuficiente() {
         prepararTraslado(origen = "T-01", destino = "T-01", cantidad = "2")
         assertEquals("El origen y el destino deben ser diferentes", viewModel.errorTraslado())
         assertFalse(viewModel.registrarTraslado())
@@ -95,8 +94,7 @@ class TrasladoViewModelTest {
         assertEquals(0, repository.escrituras)
     }
 
-    @Test
-    fun rechazaTiendaDeshabilitadaYCantidadCero() {
+    private fun rechazaTiendaDeshabilitadaYCantidadCero() {
         prepararTraslado(origen = "T-01", destino = "T-04", cantidad = "2")
         assertEquals("La tienda de destino está deshabilitada", viewModel.errorTraslado())
         assertFalse(viewModel.registrarTraslado())
@@ -106,8 +104,7 @@ class TrasladoViewModelTest {
         assertEquals(0, repository.escrituras)
     }
 
-    @Test
-    fun soloElPerfilDeTrasladosPuedeRegistrar() {
+    private fun soloElPerfilDeTrasladosPuedeRegistrar() {
         viewModel.establecerSesion(Perfil.OPERADOR, "OP-007", "Operador de prueba")
         prepararTraslado()
         assertEquals("Acción exclusiva del encargado de traslados", viewModel.errorTraslado())
@@ -115,8 +112,7 @@ class TrasladoViewModelTest {
         assertEquals(0, repository.escrituras)
     }
 
-    @Test
-    fun siFallaPersistenciaSeRestauraElStockDeAmbasTiendas() {
+    private fun siFallaPersistenciaSeRestauraElStockDeAmbasTiendas() {
         prepararTraslado()
         repository.fallar = true
         assertTrue(viewModel.registrarTraslado())
@@ -127,5 +123,25 @@ class TrasladoViewModelTest {
         assertTrue(viewModel.uiState.value.movimientos.isEmpty())
         assertFalse(viewModel.uiState.value.guardando)
         assertEquals(0, repository.escrituras)
+    }
+
+    // Casos agrupados por funcionalidad. Cada subescenario conserva sus aserciones.
+    @Test
+    fun trasladoPersisteDosMovimientosORevierteAnteFallo() {
+        trasladoActualizaOrigenDestinoYRegistraDosMovimientos()
+        terminar()
+        preparar()
+        siFallaPersistenciaSeRestauraElStockDeAmbasTiendas()
+    }
+
+    @Test
+    fun trasladoRechazaDatosInvalidosYRolesSinPermiso() {
+        rechazaMismoOrigenYDestinoYStockInsuficiente()
+        terminar()
+        preparar()
+        rechazaTiendaDeshabilitadaYCantidadCero()
+        terminar()
+        preparar()
+        soloElPerfilDeTrasladosPuedeRegistrar()
     }
 }

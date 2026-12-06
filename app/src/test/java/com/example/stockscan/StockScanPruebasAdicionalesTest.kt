@@ -22,7 +22,7 @@ import java.io.IOException
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class StockScanPruebasAdicionalesTest {
-    private val dispatcher = StandardTestDispatcher()
+    private lateinit var dispatcher: kotlinx.coroutines.test.TestDispatcher
     private val demo = InventarioPersistido(
         DatosDemo.tiendas, DatosDemo.productos, DatosDemo.existencias, emptyList(), emptyList()
     )
@@ -48,6 +48,7 @@ class StockScanPruebasAdicionalesTest {
 
     @Before
     fun preparar() {
+        dispatcher = StandardTestDispatcher()
         Dispatchers.setMain(dispatcher)
     }
 
@@ -66,8 +67,7 @@ class StockScanPruebasAdicionalesTest {
         vm.seleccionarProducto("P-001")
     }
 
-    @Test
-    fun recuperaInventarioTrasFalloInicial() {
+    private fun recuperaInventarioTrasFalloInicial() {
         val repo = Memoria().apply { errorCarga = true }
         val vm = crear(repo)
         assertFalse(vm.uiState.value.inventarioListo)
@@ -81,8 +81,7 @@ class StockScanPruebasAdicionalesTest {
         assertEquals(demo.productos, vm.uiState.value.productos)
     }
 
-    @Test
-    fun recargaFallidaConservaLosDatosPrevios() {
+    private fun recargaFallidaConservaLosDatosPrevios() {
         val repo = Memoria()
         val vm = crear(repo)
         repo.errorCarga = true
@@ -95,8 +94,7 @@ class StockScanPruebasAdicionalesTest {
         assertTrue(vm.uiState.value.inventarioListo)
     }
 
-    @Test
-    fun guardadoRemotoFallidoRestauraYExigeRecarga() {
+    private fun guardadoRemotoFallidoRestauraYExigeRecarga() {
         val repo = Memoria().apply { errorGuardado = true }
         val vm = crear(repo)
         operador(vm)
@@ -118,8 +116,7 @@ class StockScanPruebasAdicionalesTest {
         assertTrue(vm.uiState.value.inventarioListo)
     }
 
-    @Test
-    fun ajusteExigeMotivoYCalculaPrevia() {
+    private fun ajusteExigeMotivoYCalculaPrevia() {
         val repo = Memoria()
         val vm = crear(repo)
         operador(vm)
@@ -142,8 +139,7 @@ class StockScanPruebasAdicionalesTest {
         assertEquals("Corrección física", repo.datos.movimientos.single().motivo)
     }
 
-    @Test
-    fun conteoRechazaNegativosYPermiteLimpiarCantidad() {
+    private fun conteoRechazaNegativosYPermiteLimpiarCantidad() {
         val vm = crear(Memoria())
         operador(vm)
         assertTrue(vm.iniciarConteo())
@@ -161,8 +157,7 @@ class StockScanPruebasAdicionalesTest {
         assertTrue(vm.uiState.value.conteo!!.contados.isEmpty())
     }
 
-    @Test
-    fun mensajesYEstadoTemporalSeLimpianAlCerrarSesion() {
+    private fun mensajesYEstadoTemporalSeLimpianAlCerrarSesion() {
         val vm = crear(Memoria())
         operador(vm)
         vm.codigoEscaneado("999")
@@ -176,8 +171,7 @@ class StockScanPruebasAdicionalesTest {
         assertEquals("", vm.uiState.value.nombreUsuario)
     }
 
-    @Test
-    fun reportesYConsultaClimaSeDeleganAlRepositorio() = runTest(dispatcher) {
+    private fun reportesYConsultaClimaSeDeleganAlRepositorio() = runTest(dispatcher) {
         val reporte = ReporteRemoto(1L, "2026-12-05T00:00:00Z", 288, 3, 3)
         val reportes = ReportesRepository(object : ReportesApi {
             override suspend fun listar() = listOf(reporte)
@@ -207,8 +201,7 @@ class StockScanPruebasAdicionalesTest {
         assertEquals(demo.productos, vm.uiState.value.productos)
     }
 
-    @Test
-    fun climaExternoSinClaveNoRealizaPeticion() = runTest(dispatcher) {
+    private fun climaExternoSinClaveNoRealizaPeticion() = runTest(dispatcher) {
         val externo = OpenWeatherRepository(object : OpenWeatherApi {
             override suspend fun climaActual(lat: Double, lon: Double, apiKey: String, units: String, lang: String): ClimaActual =
                 error("No se debe consultar sin API key")
@@ -217,8 +210,7 @@ class StockScanPruebasAdicionalesTest {
         assertTrue(runCatching { externo.obtenerSantiago() }.exceptionOrNull() is IllegalStateException)
     }
 
-    @Test
-    fun climaExternoConErrorPermiteReintentarSinCambiarInventario() {
+    private fun climaExternoConErrorPermiteReintentarSinCambiarInventario() {
         var consultas = 0
         val clima = ClimaActual(
             ciudad = "Santiago",
@@ -251,8 +243,7 @@ class StockScanPruebasAdicionalesTest {
         assertEquals(0, repo.escrituras)
     }
 
-    @Test
-    fun reabreConteoYPermiteCorregirSinGuardar() {
+    private fun reabreConteoYPermiteCorregirSinGuardar() {
         val repo = Memoria()
         val vm = crear(repo)
         operador(vm)
@@ -268,8 +259,7 @@ class StockScanPruebasAdicionalesTest {
         assertEquals(0, repo.escrituras)
     }
 
-    @Test
-    fun recargaRemotaYGuardadoSinCambios() = runTest(dispatcher) {
+    private fun recargaRemotaYGuardadoSinCambios() = runTest(dispatcher) {
         val actualizado = demo.copy(
             existencias = demo.existencias.map {
                 if (it.tiendaId == "T-01" && it.codigoInterno == "P-001") it.copy(cantidad = 11) else it
@@ -299,11 +289,55 @@ class StockScanPruebasAdicionalesTest {
         assertEquals(0, local.escrituras)
     }
 
-    @Test
-    fun modeloSinConteoYStockInexistente() {
+    private fun modeloSinConteoYStockInexistente() {
         val estado = StockScanModel(tiendaId = "T-04")
         assertTrue(estado.diferenciasConteo().isEmpty())
         assertEquals(0, estado.stockDe(demo.productos.first()))
         assertNull(InventarioReglas.calcularNuevoStock(-1, TipoMovimiento.ENTRADA, 1))
+    }
+
+    // Casos agrupados por funcionalidad. Cada subescenario conserva sus aserciones.
+    @Test
+    fun cargaYRecargaRemotaRecuperanEstadoAnteFallos() {
+        recuperaInventarioTrasFalloInicial()
+        terminar()
+        preparar()
+        recargaFallidaConservaLosDatosPrevios()
+        terminar()
+        preparar()
+        recargaRemotaYGuardadoSinCambios()
+    }
+
+    @Test
+    fun persistenciaYValidacionDeAjustes() {
+        ajusteExigeMotivoYCalculaPrevia()
+        terminar()
+        preparar()
+        guardadoRemotoFallidoRestauraYExigeRecarga()
+    }
+
+    @Test
+    fun conteoTemporalYFinDeSesion() {
+        conteoRechazaNegativosYPermiteLimpiarCantidad()
+        terminar()
+        preparar()
+        reabreConteoYPermiteCorregirSinGuardar()
+        terminar()
+        preparar()
+        modeloSinConteoYStockInexistente()
+        terminar()
+        preparar()
+        mensajesYEstadoTemporalSeLimpianAlCerrarSesion()
+    }
+
+    @Test
+    fun integracionesDeReportesYClimaConReintento() {
+        reportesYConsultaClimaSeDeleganAlRepositorio()
+        terminar()
+        preparar()
+        climaExternoSinClaveNoRealizaPeticion()
+        terminar()
+        preparar()
+        climaExternoConErrorPermiteReintentarSinCambiarInventario()
     }
 }

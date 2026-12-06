@@ -11,8 +11,8 @@ import org.junit.Assert.*
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class StockScanViewModelTest {
-    private val dispatcher = StandardTestDispatcher()
-    private val repo = Memoria()
+    private lateinit var dispatcher: kotlinx.coroutines.test.TestDispatcher
+    private lateinit var repo: Memoria
     private lateinit var vm: StockScanViewModel
     private class Memoria : StockScanRepository {
         var datos = InventarioPersistido(DatosDemo.tiendas, DatosDemo.productos, DatosDemo.existencias, emptyList(), emptyList())
@@ -26,7 +26,9 @@ class StockScanViewModelTest {
         }
     }
     @Before fun preparar() {
+        dispatcher = StandardTestDispatcher()
         Dispatchers.setMain(dispatcher)
+        repo = Memoria()
         vm = StockScanViewModel(repo)
         dispatcher.scheduler.runCurrent()
     }
@@ -36,7 +38,7 @@ class StockScanViewModelTest {
         assertTrue(vm.seleccionarTienda("T-01"))
         vm.seleccionarProducto("P-001")
     }
-    @Test fun movimientoPersisteYRechazaSalidaInvalida() {
+    private fun movimientoPersisteYRechazaSalidaInvalida() {
         operador()
         vm.onCantidadMovimiento("12")
         assertTrue(vm.registrarMovimiento())
@@ -48,7 +50,7 @@ class StockScanViewModelTest {
         assertFalse(vm.registrarMovimiento())
         assertEquals(1, repo.escrituras)
     }
-    @Test fun conteoNoPersisteHastaConfirmar() {
+    private fun conteoNoPersisteHastaConfirmar() {
         operador()
         assertTrue(vm.iniciarConteo())
         vm.fijarCantidad("P-001", "6")
@@ -64,7 +66,7 @@ class StockScanViewModelTest {
         assertEquals(TipoMovimiento.CONTEO, repo.datos.movimientos.single().tipo)
         assertEquals(TipoAlerta.DESCALCE, repo.datos.alertas.single().tipo)
     }
-    @Test fun cancelarConteoNoCambiaStock() {
+    private fun cancelarConteoNoCambiaStock() {
         operador()
         vm.iniciarConteo()
         vm.fijarCantidad("P-001", "0")
@@ -72,7 +74,7 @@ class StockScanViewModelTest {
         assertNull(vm.uiState.value.conteo)
         assertEquals(0, repo.escrituras)
     }
-    @Test fun crudGerencialSinEliminarHistorial() {
+    private fun crudGerencialSinEliminarHistorial() {
         vm.establecerSesion(Perfil.GERENCIAL, "GE-001", "Gerencia de prueba")
         assertFalse(vm.guardarProducto("", "X", "1234", "Test", "", "1"))
         assertFalse(vm.guardarProducto("", "Nuevo", "2015", "Test", "", "1"))
@@ -90,7 +92,7 @@ class StockScanViewModelTest {
         dispatcher.scheduler.runCurrent()
         assertTrue(repo.datos.tiendas.last().habilitada)
     }
-    @Test fun bodegaGestionaAlertasSinSumarStock() {
+    private fun bodegaGestionaAlertasSinSumarStock() {
         vm.establecerSesion(Perfil.BODEGA, "EB-001", "Encargado de bodega")
         assertFalse(vm.seleccionarTienda("T-04"))
         assertTrue(vm.seleccionarTienda("T-01"))
@@ -102,7 +104,7 @@ class StockScanViewModelTest {
         dispatcher.scheduler.runCurrent()
         assertTrue(repo.datos.alertas.single().resuelta)
     }
-    @Test fun falloPersisteSinModificarStock() {
+    private fun falloPersisteSinModificarStock() {
         operador()
         repo.fallar = true
         vm.onCantidadMovimiento("2")
@@ -112,7 +114,7 @@ class StockScanViewModelTest {
         assertFalse(vm.uiState.value.guardando)
         assertEquals(0, repo.escrituras)
     }
-    @Test fun recargaDatosDeOtraSesion() {
+    private fun recargaDatosDeOtraSesion() {
         operador()
         repo.datos = repo.datos.copy(existencias = repo.datos.existencias.map {
             if (it.tiendaId == "T-01" && it.codigoInterno == "P-001") it.copy(cantidad = 25) else it
@@ -124,7 +126,7 @@ class StockScanViewModelTest {
         vm.recargarInventario()
         assertNotNull(vm.uiState.value.conteo)
     }
-    @Test fun busquedaYPermisos() {
+    private fun busquedaYPermisos() {
         operador()
         vm.onCodigoManualChange("20x15")
         assertTrue(vm.buscarCodigo())
@@ -137,7 +139,7 @@ class StockScanViewModelTest {
         vm.cerrarSesion()
         assertNull(vm.uiState.value.tiendaId)
     }
-    @Test fun seleccionYCodigoRechazanDatosInvalidos() {
+    private fun seleccionYCodigoRechazanDatosInvalidos() {
         assertFalse(vm.seleccionarTienda("T-404"))
         assertFalse(vm.seleccionarTienda("T-04"))
         assertFalse(vm.buscarCodigo())
@@ -149,7 +151,7 @@ class StockScanViewModelTest {
         assertEquals("Producto no encontrado; revisa el código", vm.uiState.value.mensaje)
     }
 
-    @Test fun conteoRechazaLecturaSinSesionYDespuesDeBloquearse() {
+    private fun conteoRechazaLecturaSinSesionYDespuesDeBloquearse() {
         operador()
         assertFalse(vm.leerEnConteo("2015"))
         assertTrue(vm.iniciarConteo())
@@ -163,7 +165,7 @@ class StockScanViewModelTest {
         assertEquals(1, vm.uiState.value.conteo?.contados?.get("P-001"))
     }
 
-    @Test fun conteoDetectaCambiosExternosAntesDeConfirmar() {
+    private fun conteoDetectaCambiosExternosAntesDeConfirmar() {
         operador()
         assertTrue(vm.iniciarConteo())
         vm.fijarCantidad("P-001", "9")
@@ -180,7 +182,7 @@ class StockScanViewModelTest {
         assertEquals(10, repo.datos.existencias.first { it.tiendaId == "T-01" && it.codigoInterno == "P-001" }.cantidad)
     }
 
-    @Test fun bodegaNoPuedeGestionarAlertasDeOtraTiendaNiProductosInexistentes() {
+    private fun bodegaNoPuedeGestionarAlertasDeOtraTiendaNiProductosInexistentes() {
         vm.establecerSesion(Perfil.OPERADOR, "OP-007", "Operador")
         assertFalse(vm.declararReposicion("P-001", "Pedido"))
         vm.establecerSesion(Perfil.BODEGA, "EB-001", "Bodega")
@@ -192,7 +194,7 @@ class StockScanViewModelTest {
         assertFalse(vm.eliminarProducto("P-404"))
     }
 
-    @Test fun catalogoValidaBarrasCategoriaMinimoYDuplicados() {
+    private fun catalogoValidaBarrasCategoriaMinimoYDuplicados() {
         vm.establecerSesion(Perfil.GERENCIAL, "GE-001", "Gerencia")
         assertFalse(vm.guardarProducto("", "Producto nuevo", "abc", "Test", "", "1"))
         assertFalse(vm.guardarProducto("", "Producto nuevo", "1234", "", "", "1"))
@@ -203,7 +205,7 @@ class StockScanViewModelTest {
         assertEquals(0, repo.escrituras)
     }
 
-    @Test fun perfilDeTrasladosNoPuedeEjecutarAccionesDeOperadorOGerencia() {
+    private fun perfilDeTrasladosNoPuedeEjecutarAccionesDeOperadorOGerencia() {
         vm.establecerSesion(Perfil.TRASLADOS, "ET-001", "Traslados")
         assertTrue(vm.seleccionarTienda("T-01"))
         assertFalse(vm.registrarMovimiento())
@@ -213,4 +215,54 @@ class StockScanViewModelTest {
         assertEquals(0, repo.escrituras)
     }
 
+    // Casos agrupados por funcionalidad. Cada subescenario conserva sus aserciones.
+    @Test
+    fun movimientosPersistenYSeRecuperanAnteFallos() {
+        movimientoPersisteYRechazaSalidaInvalida()
+        terminar()
+        preparar()
+        falloPersisteSinModificarStock()
+        terminar()
+        preparar()
+        recargaDatosDeOtraSesion()
+    }
+
+    @Test
+    fun cicloDeConteoConfirmaCancelaYDetectaConflictos() {
+        conteoNoPersisteHastaConfirmar()
+        terminar()
+        preparar()
+        cancelarConteoNoCambiaStock()
+        terminar()
+        preparar()
+        conteoRechazaLecturaSinSesionYDespuesDeBloquearse()
+        terminar()
+        preparar()
+        conteoDetectaCambiosExternosAntesDeConfirmar()
+    }
+
+    @Test
+    fun perfilesBusquedasYAlertasRespetanPermisos() {
+        busquedaYPermisos()
+        terminar()
+        preparar()
+        seleccionYCodigoRechazanDatosInvalidos()
+        terminar()
+        preparar()
+        bodegaGestionaAlertasSinSumarStock()
+        terminar()
+        preparar()
+        bodegaNoPuedeGestionarAlertasDeOtraTiendaNiProductosInexistentes()
+        terminar()
+        preparar()
+        perfilDeTrasladosNoPuedeEjecutarAccionesDeOperadorOGerencia()
+    }
+
+    @Test
+    fun catalogoGerencialValidaYCompletaCrud() {
+        crudGerencialSinEliminarHistorial()
+        terminar()
+        preparar()
+        catalogoValidaBarrasCategoriaMinimoYDuplicados()
+    }
 }

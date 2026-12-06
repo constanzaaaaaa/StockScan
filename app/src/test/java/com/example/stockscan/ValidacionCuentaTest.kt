@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ValidacionCuentaTest {
-    @Test fun camposObligatoriosYFormato() {
+    private fun camposObligatoriosYFormato() {
         assertNotNull(ValidacionCuenta.identificador(" "))
         assertNull(ValidacionCuenta.identificador("OP-007"))
         assertNotNull(ValidacionCuenta.claveAcceso(""))
@@ -19,7 +19,7 @@ class ValidacionCuentaTest {
         assertNotNull(ValidacionCuenta.clave("1234567"))
         assertNull(ValidacionCuenta.clave("12345678"))
     }
-    @Test fun recuperacionYConfirmacion() {
+    private fun recuperacionYConfirmacion() {
         assertNotNull(ValidacionCuenta.codigo("12345"))
         assertNotNull(ValidacionCuenta.codigo("12a456"))
         assertNull(ValidacionCuenta.codigo("123456"))
@@ -29,12 +29,20 @@ class ValidacionCuentaTest {
         assertNotNull(ValidacionCuenta.confirmacion("Clave-123", "Otra"))
         assertNull(ValidacionCuenta.confirmacion("Clave-123", "Clave-123"))
     }
-    @Test fun cambioOpcionalDeClave() {
+    private fun cambioOpcionalDeClave() {
         assertFalse(ValidacionCuenta.cambioSolicitado("", "", ""))
         assertTrue(ValidacionCuenta.cambioSolicitado("actual", "", ""))
         assertTrue(ValidacionCuenta.cambioSolicitado("", "nueva", ""))
         assertTrue(ValidacionCuenta.cambioSolicitado("", "", "confirmar"))
         assertNotNull(ValidacionCuenta.claveActual(""))
         assertNull(ValidacionCuenta.claveActual("actual"))
+    }
+
+    // Casos agrupados por funcionalidad. Cada subescenario conserva sus aserciones.
+    @Test
+    fun reglasDeCuentaValidanCamposRecuperacionYCambioDeClave() {
+        camposObligatoriosYFormato()
+        recuperacionYConfirmacion()
+        cambioOpcionalDeClave()
     }
 }

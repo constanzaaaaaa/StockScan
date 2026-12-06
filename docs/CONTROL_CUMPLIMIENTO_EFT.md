@@ -76,3 +76,5 @@
 - Revisión de interfaz: se añadieron reglas puras de validación y pruebas JUnit, iconos y mensajes por campo, transiciones Compose y confirmación de persistencia antes de navegar. No se ha medido la cobertura de estos cambios ni certificado su ejecución.
 
 - Se añadieron pruebas unitarias de las reglas de campos y de reintento de OpenWeather, pruebas Compose de errores de acceso/registro y un control reproducible de cobertura de líneas de las cuatro capas lógicas (model, viewmodel, repository, remote) con umbral 80%. La medición nueva queda pendiente; no se declara porcentaje ni resultado aprobado.
+
+- Reorganización de la suite local: 24 casos JUnit por funcionalidad, conservando aserciones de los 66 subescenarios anteriores y reinicializando fixtures cuando corresponde. Se conservan las pruebas instrumentadas y del backend. El informe anterior compartido por la estudiante mostró 664/824 líneas (80,58%) para model, viewmodel, repository y remote; la medición de la suite reorganizada debe repetirse. No se cambió el alcance de JaCoCo ni se excluyeron clases.

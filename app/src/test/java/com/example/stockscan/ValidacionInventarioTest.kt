@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ValidacionInventarioTest {
-    @Test fun movimientoSeparaCantidadYMotivo() {
+    private fun movimientoSeparaCantidadYMotivo() {
         assertEquals("Ingresa una cantidad entera", InventarioReglas.errorCantidadMovimiento(8, TipoMovimiento.ENTRADA, null))
         assertEquals("Stock insuficiente", InventarioReglas.errorCantidadMovimiento(8, TipoMovimiento.SALIDA, 9))
         assertNotNull(InventarioReglas.errorCantidadMovimiento(Int.MAX_VALUE, TipoMovimiento.ENTRADA, 1))
@@ -14,7 +14,7 @@ class ValidacionInventarioTest {
         assertNull(InventarioReglas.errorMotivoMovimiento(TipoMovimiento.AJUSTE, "Conteo físico"))
         assertNull(InventarioReglas.errorMotivoMovimiento(TipoMovimiento.ENTRADA, ""))
     }
-    @Test fun cantidadesConteoYCodigo() {
+    private fun cantidadesConteoYCodigo() {
         assertNotNull(InventarioReglas.errorCantidadConteo(""))
         assertNotNull(InventarioReglas.errorCantidadConteo("-1"))
         assertNotNull(InventarioReglas.errorCantidadConteo("999999999999"))
@@ -26,7 +26,7 @@ class ValidacionInventarioTest {
         assertNotNull(InventarioReglas.errorMotivoReposicion(" "))
         assertNull(InventarioReglas.errorMotivoReposicion("Reponer"))
     }
-    @Test fun trasladoVacioYValido() {
+    private fun trasladoVacioYValido() {
         val vacio = ValidacionTraslado.validar(StockScanModel())
         assertNotNull(vacio.origen)
         assertNotNull(vacio.destino)
@@ -41,5 +41,13 @@ class ValidacionInventarioTest {
         assertNotNull(ValidacionTraslado.validar(estado.copy(trasladoProductoId = "desconocido")).producto)
         assertNotNull(ValidacionTraslado.validar(estado.copy(trasladoCantidad = "0")).cantidad)
         assertNotNull(ValidacionTraslado.validar(estado.copy(trasladoCantidad = "999")).cantidad)
+    }
+
+    // Casos agrupados por funcionalidad. Cada subescenario conserva sus aserciones.
+    @Test
+    fun reglasDeInventarioValidanMovimientoConteoYTraslado() {
+        movimientoSeparaCantidadYMotivo()
+        cantidadesConteoYCodigo()
+        trasladoVacioYValido()
     }
 }

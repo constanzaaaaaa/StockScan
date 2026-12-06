@@ -19,7 +19,7 @@ import retrofit2.Response
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AuthViewModelTest {
-    private val dispatcher = StandardTestDispatcher()
+    private lateinit var dispatcher: kotlinx.coroutines.test.TestDispatcher
     private lateinit var repo: FakeCuentas
     private lateinit var vm: AuthViewModel
 
@@ -54,13 +54,14 @@ class AuthViewModelTest {
     }
 
     @Before fun preparar() {
+        dispatcher = StandardTestDispatcher()
         Dispatchers.setMain(dispatcher)
         repo = FakeCuentas()
         vm = AuthViewModel(repo)
     }
     @After fun terminar() { Dispatchers.resetMain() }
 
-    @Test fun loginCorrectoPublicaSesion() {
+    private fun loginCorrectoPublicaSesion() {
         var recibido: AuthResponse? = null
         vm.iniciarSesion("demo", "ClaveSegura-123") { recibido = it }
         dispatcher.scheduler.runCurrent()
@@ -69,7 +70,7 @@ class AuthViewModelTest {
         assertFalse(vm.uiState.value.cargando)
     }
 
-    @Test fun loginVacioNoLlamaRepositorio() {
+    private fun loginVacioNoLlamaRepositorio() {
         vm.iniciarSesion("", "") {}
         assertEquals("Ingresa usuario/correo y contraseña", vm.uiState.value.error)
         assertNull(vm.uiState.value.sesion)
@@ -84,7 +85,7 @@ class AuthViewModelTest {
         assertEquals("nuevo-1", vm.uiState.value.sesion?.username)
     }
 
-    @Test fun recuperacionYRestablecimientoUsanCodigo() {
+    private fun recuperacionYRestablecimientoUsanCodigo() {
         vm.solicitarRecuperacion("demo")
         dispatcher.scheduler.runCurrent()
         assertEquals("123456", vm.uiState.value.codigoDemo)
@@ -93,14 +94,14 @@ class AuthViewModelTest {
         assertEquals("Contraseña actualizada. Inicia sesión con tu nueva clave.", vm.uiState.value.mensaje)
     }
 
-    @Test fun perfilValidaYActualizaDatos() {
+    private fun perfilValidaYActualizaDatos() {
         vm.actualizarPerfil("Nombre", "correo", "", "", "")
         assertNotNull(vm.uiState.value.error)
         vm.actualizarPerfil("Nombre Actualizado", "nuevo@example.test", "", "", "")
         dispatcher.scheduler.runCurrent()
         assertEquals("Nombre Actualizado", vm.uiState.value.sesion?.nombre)
     }
-    @Test fun erroresDeRedYPermisosSeTraducenAMensajesClaros() {
+    private fun erroresDeRedYPermisosSeTraducenAMensajesClaros() {
         repo.fallo = IOException("offline")
         vm.iniciarSesion("demo", "ClaveSegura-123") {}
         dispatcher.scheduler.runCurrent()
@@ -114,7 +115,7 @@ class AuthViewModelTest {
         assertFalse(vm.uiState.value.cargando)
     }
 
-    @Test fun recuperacionYPerfilRechazanCamposIncompletos() {
+    private fun recuperacionYPerfilRechazanCamposIncompletos() {
         vm.solicitarRecuperacion(" ")
         assertEquals("Ingresa tu usuario o correo", vm.uiState.value.error)
         vm.restablecerClave("demo", "abc", "ClaveNueva-123", "ClaveNueva-123")
@@ -129,7 +130,7 @@ class AuthViewModelTest {
         assertEquals("Las contraseñas nuevas no coinciden", vm.uiState.value.error)
     }
 
-    @Test fun cerrarSesionLimpiaEstadoInclusoSiFallaElRepositorio() {
+    private fun cerrarSesionLimpiaEstadoInclusoSiFallaElRepositorio() {
         vm.iniciarSesion("demo", "ClaveSegura-123") {}
         dispatcher.scheduler.runCurrent()
         repo.fallo = IOException("offline")
@@ -140,4 +141,29 @@ class AuthViewModelTest {
         assertNull(vm.uiState.value.error)
     }
 
+    // Casos agrupados por funcionalidad. Cada subescenario conserva sus aserciones.
+    @Test
+    fun loginSesionYErroresDeComunicacion() {
+        loginVacioNoLlamaRepositorio()
+        terminar()
+        preparar()
+        loginCorrectoPublicaSesion()
+        terminar()
+        preparar()
+        erroresDeRedYPermisosSeTraducenAMensajesClaros()
+        terminar()
+        preparar()
+        cerrarSesionLimpiaEstadoInclusoSiFallaElRepositorio()
+    }
+
+    @Test
+    fun recuperacionYPerfilValidanYActualizanLaCuenta() {
+        recuperacionYPerfilRechazanCamposIncompletos()
+        terminar()
+        preparar()
+        recuperacionYRestablecimientoUsanCodigo()
+        terminar()
+        preparar()
+        perfilValidaYActualizaDatos()
+    }
 }
