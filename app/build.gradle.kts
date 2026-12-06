@@ -1,4 +1,6 @@
 // Configura el módulo Android: Kotlin/Compose, KSP y generación del esquema Room.
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -8,13 +10,15 @@ plugins {
 
 val stockscanSdk = providers.gradleProperty("stockscanSdk").orElse("36").get().toInt()
 val stockscanHost = providers.gradleProperty("stockscanHost").orElse("10.0.2.2").get()
-val stockscanLocalProperties = java.util.Properties().apply {
+val stockscanLocalProperties = Properties().apply {
     val file = rootProject.file("local.properties")
-    if (file.exists()) file.inputStream().use { load(it) }
+    if (file.exists()) {
+        file.inputStream().use { stream -> this.load(stream) }
+    }
 }
 val openWeatherApiKey = providers.gradleProperty("OPENWEATHER_API_KEY")
     .orElse(providers.environmentVariable("OPENWEATHER_API_KEY"))
-    .orElse(stockscanLocalProperties.getProperty("OPENWEATHER_API_KEY") ?: "")
+    .orElse(stockscanLocalProperties.getProperty("OPENWEATHER_API_KEY", ""))
     .get()
 
 // Identidad, SDK, opciones de compilación y características de la app.
