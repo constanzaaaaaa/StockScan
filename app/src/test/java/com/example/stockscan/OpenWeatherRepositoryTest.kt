@@ -53,8 +53,10 @@ class OpenWeatherRepositoryTest {
     fun noConsultaSiFaltaLaClaveApi() = runTest {
         var consultado = false
         val api = object : OpenWeatherApi {
-            override suspend fun climaActual(lat: Double, lon: Double, apiKey: String, units: String, lang: String) =
-                error("No debe invocar OpenWeather sin clave").also { consultado = true }
+            override suspend fun climaActual(lat: Double, lon: Double, apiKey: String, units: String, lang: String): com.example.stockscan.remote.ClimaActual {
+                consultado = true
+                error("No debe invocar OpenWeather sin clave")
+            }
         }
         val repo = OpenWeatherRepository(api, "")
         assertFalse(repo.configurado)
