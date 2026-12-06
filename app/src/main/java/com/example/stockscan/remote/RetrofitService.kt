@@ -52,7 +52,7 @@ object RetrofitService {
     val inventario: InventarioApi by lazy { crear(com.example.stockscan.BuildConfig.INVENTARIO_URL).create(InventarioApi::class.java) }
     val auth: AuthApi by lazy { crear(com.example.stockscan.BuildConfig.INVENTARIO_URL).create(AuthApi::class.java) }
     val reportes: ReportesApi by lazy { crear(com.example.stockscan.BuildConfig.REPORTES_URL).create(ReportesApi::class.java) }
-    val paises: RestCountriesApi by lazy {
-        crear("https://restcountries.com/", true).create(RestCountriesApi::class.java)
+    val clima: OpenWeatherApi by lazy {
+        crear("https://api.openweathermap.org/", true).create(OpenWeatherApi::class.java)
     }
 }

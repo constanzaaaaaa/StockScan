@@ -177,63 +177,75 @@ class StockScanPruebasAdicionalesTest {
     }
 
     @Test
-    fun reportesYConsultaExternaSeDeleganAlRepositorio() = runTest(dispatcher) {
+    fun reportesYConsultaClimaSeDeleganAlRepositorio() = runTest(dispatcher) {
         val reporte = ReporteRemoto(1L, "2026-12-05T00:00:00Z", 288, 3, 3)
         val reportes = ReportesRepository(object : ReportesApi {
             override suspend fun listar() = listOf(reporte)
             override suspend fun generar() = reporte
         })
-        val externo = RestCountriesRepository(object : RestCountriesApi {
-            override suspend fun buscar(nombre: String, fullText: Boolean, campos: String) =
-                listOf(PaisExterno(NombrePais("Chile", "Republic of Chile"), listOf("Santiago"), "Americas", "South America", 19000000L, "CL"))
-        })
+        val clima = ClimaActual(
+            ciudad = "Santiago",
+            sistema = SistemaClima("CL"),
+            condiciones = listOf(CondicionClima("clear sky", "cielo despejado")),
+            atmosfera = AtmosferaClima(18.5, 17.2, 42),
+            viento = VientoClima(3.1)
+        )
+        val externo = OpenWeatherRepository(object : OpenWeatherApi {
+            override suspend fun climaActual(lat: Double, lon: Double, apiKey: String, units: String, lang: String) = clima
+        }, "test-api-key")
 
         val vm = StockScanViewModel(Memoria(), externo, reportes)
         dispatcher.scheduler.runCurrent()
 
-        vm.cargarPaisContexto()
+        vm.cargarClimaContexto()
         dispatcher.scheduler.runCurrent()
-        assertEquals("Chile", vm.paisContexto.value.pais?.nombre?.comun)
-        assertFalse(vm.paisContexto.value.cargando)
+        assertEquals("Santiago", vm.climaContexto.value.clima?.ciudad)
+        assertEquals(18.5, vm.climaContexto.value.clima?.atmosfera?.temperatura ?: 0.0, 0.01)
+        assertFalse(vm.climaContexto.value.cargando)
         assertEquals(reporte, vm.generarReporte())
         assertEquals(listOf(reporte), vm.listarReportes())
         assertEquals(demo.productos, vm.uiState.value.productos)
     }
 
     @Test
-    fun consultaExternaInvalidaNoHacePeticion() = runTest(dispatcher) {
-        val repo = RestCountriesRepository(object : RestCountriesApi {
-            override suspend fun buscar(nombre: String, fullText: Boolean, campos: String): List<PaisExterno> =
-                error("No se debe consultar una entrada inválida")
-        })
-
-        assertTrue(runCatching { repo.buscarPorNombre("   ") }.exceptionOrNull() is IllegalArgumentException)
+    fun climaExternoSinClaveNoRealizaPeticion() = runTest(dispatcher) {
+        val externo = OpenWeatherRepository(object : OpenWeatherApi {
+            override suspend fun climaActual(lat: Double, lon: Double, apiKey: String, units: String, lang: String): ClimaActual =
+                error("No se debe consultar sin API key")
+        }, "")
+        assertFalse(externo.configurado)
+        assertTrue(runCatching { externo.obtenerSantiago() }.exceptionOrNull() is IllegalStateException)
     }
 
     @Test
-    fun paisExternoConErrorPermiteReintentarSinCambiarInventario() {
+    fun climaExternoConErrorPermiteReintentarSinCambiarInventario() {
         var consultas = 0
-        val pais = PaisExterno(NombrePais("Chile", "Republic of Chile"), listOf("Santiago"),
-            "Americas", "South America", 19000000L, "CL")
-        val externo = RestCountriesRepository(object : RestCountriesApi {
-            override suspend fun buscar(nombre: String, fullText: Boolean, campos: String): List<PaisExterno> {
+        val clima = ClimaActual(
+            ciudad = "Santiago",
+            sistema = SistemaClima("CL"),
+            condiciones = listOf(CondicionClima("clear sky", "cielo despejado")),
+            atmosfera = AtmosferaClima(18.5, 17.2, 42),
+            viento = VientoClima(3.1)
+        )
+        val externo = OpenWeatherRepository(object : OpenWeatherApi {
+            override suspend fun climaActual(lat: Double, lon: Double, apiKey: String, units: String, lang: String): ClimaActual {
                 if (consultas++ == 0) throw IOException("Sin red")
-                return listOf(pais)
+                return clima
             }
-        })
+        }, "test-api-key")
         val repo = Memoria()
         val vm = StockScanViewModel(repo, externo)
         dispatcher.scheduler.runCurrent()
-        vm.cargarPaisContexto()
+        vm.cargarClimaContexto()
         dispatcher.scheduler.runCurrent()
-        assertNotNull(vm.paisContexto.value.error)
-        assertFalse(vm.paisContexto.value.cargando)
-        assertNull(vm.paisContexto.value.pais)
-        vm.cargarPaisContexto(recargar = true)
+        assertNotNull(vm.climaContexto.value.error)
+        assertFalse(vm.climaContexto.value.cargando)
+        assertNull(vm.climaContexto.value.clima)
+        vm.cargarClimaContexto(recargar = true)
         dispatcher.scheduler.runCurrent()
-        assertEquals(pais, vm.paisContexto.value.pais)
-        assertNull(vm.paisContexto.value.error)
-        vm.cargarPaisContexto()
+        assertEquals(clima, vm.climaContexto.value.clima)
+        assertNull(vm.climaContexto.value.error)
+        vm.cargarClimaContexto()
         dispatcher.scheduler.runCurrent()
         assertEquals(2, consultas)
         assertEquals(0, repo.escrituras)

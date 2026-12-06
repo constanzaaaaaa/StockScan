@@ -1,0 +1,3 @@
+# Copia esta propiedad a tu local.properties existente.
+# Conserva la línea sdk.dir que Android Studio ya creó.
+OPENWEATHER_API_KEY=PEGA_AQUI_TU_CLAVE

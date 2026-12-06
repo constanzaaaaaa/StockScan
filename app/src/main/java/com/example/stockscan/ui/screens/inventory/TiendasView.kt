@@ -1,6 +1,6 @@
 package com.example.stockscan.ui.screens.inventory
 
-// Selector de tienda: filtra tiendas y confirma la selección en ViewModel antes de abrir InicioView.
+// Selector de tienda con información meteorológica pública de OpenWeather.
 
 import com.example.stockscan.ui.components.*
 import androidx.compose.foundation.layout.*
@@ -16,18 +16,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
-import java.text.NumberFormat
 import java.util.Locale
 import com.example.stockscan.navigation.Destinos
 import com.example.stockscan.viewmodel.StockScanViewModel
 
-/** Permite elegir solo tiendas habilitadas y navegar al inicio de la aplicación. */
+/** Permite elegir solo tiendas habilitadas y muestra el clima actual de Santiago. */
 @Composable
 fun TiendasView(navController: NavController, viewModel: StockScanViewModel) {
     val e by viewModel.uiState.collectAsStateWithLifecycle()
-    val paisEstado by viewModel.paisContexto.collectAsStateWithLifecycle()
-    val pais = paisEstado.pais
-    LaunchedEffect(Unit) { viewModel.cargarPaisContexto() }
+    val climaEstado by viewModel.climaContexto.collectAsStateWithLifecycle()
+    val clima = climaEstado.clima
+    LaunchedEffect(Unit) { viewModel.cargarClimaContexto() }
     var busqueda by remember { mutableStateOf("") }
     var filtro by remember { mutableStateOf("Todas") }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -46,39 +45,45 @@ fun TiendasView(navController: NavController, viewModel: StockScanViewModel) {
                 Modifier.fillMaxWidth().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text("🇨🇱  Datos de Chile", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text("Información pública consultada mediante REST Countries",
+                Text("🌤️  Clima de Santiago, Chile", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text("Información meteorológica consultada mediante OpenWeather",
                     style = MaterialTheme.typography.bodySmall)
                 when {
-                    paisEstado.cargando -> Row(
+                    climaEstado.cargando -> Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Text("Consultando información...")
+                        Text("Consultando clima actual...")
                     }
-                    pais != null -> {
-                        val datosPais = pais
-                        Text("Capital: " + (datosPais.capitales?.firstOrNull() ?: "No disponible"))
-                        Text("Región: " + (datosPais.region ?: "No disponible"))
-                        Text("Subregión: " + (datosPais.subregion ?: "No disponible"))
-                        Text("Población: " + (datosPais.poblacion?.let {
-                            NumberFormat.getIntegerInstance(Locale("es", "CL")).format(it)
+                    clima != null -> {
+                        val datos = clima
+                        Text("Condición: " + (datos.condiciones.firstOrNull()?.descripcion
+                            ?.replaceFirstChar { it.uppercase(Locale.getDefault()) } ?: "No disponible"))
+                        Text("Temperatura: " + (datos.atmosfera?.temperatura?.let {
+                            "${String.format(Locale("es", "CL"), "%.1f", it)} °C"
+                        } ?: "No disponible"))
+                        Text("Sensación térmica: " + (datos.atmosfera?.sensacion?.let {
+                            "${String.format(Locale("es", "CL"), "%.1f", it)} °C"
+                        } ?: "No disponible"))
+                        Text("Humedad: " + (datos.atmosfera?.humedad?.let { "$it %" } ?: "No disponible"))
+                        Text("Viento: " + (datos.viento?.velocidad?.let {
+                            "${String.format(Locale("es", "CL"), "%.1f", it)} m/s"
                         } ?: "No disponible"))
                     }
                     else -> Text(
-                        paisEstado.error ?: "Información no disponible.",
+                        climaEstado.error ?: "Información meteorológica no disponible.",
                         color = MaterialTheme.colorScheme.error
                     )
                 }
-                paisEstado.error?.takeIf { paisEstado.pais != null }?.let {
+                climaEstado.error?.takeIf { climaEstado.clima != null }?.let {
                     Text("No se pudo actualizar: " + it, color = MaterialTheme.colorScheme.error)
                 }
                 TextButton(
-                    onClick = { viewModel.cargarPaisContexto(recargar = true) },
-                    enabled = !paisEstado.cargando
+                    onClick = { viewModel.cargarClimaContexto(recargar = true) },
+                    enabled = !climaEstado.cargando
                 ) {
-                    Text(if (paisEstado.pais == null) "Reintentar consulta" else "Actualizar datos")
+                    Text(if (climaEstado.clima == null) "Reintentar consulta" else "Actualizar clima")
                 }
             }
         }

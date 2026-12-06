@@ -9,56 +9,65 @@ import java.util.Locale
 import java.util.TimeZone
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.stockscan.remote.PaisExterno
+import com.example.stockscan.remote.ClimaActual
 import com.example.stockscan.repository.InventarioPersistido
-import com.example.stockscan.repository.RestCountriesRepository
+import com.example.stockscan.repository.OpenWeatherRepository
 import com.example.stockscan.repository.StockScanRepository
+import java.io.IOException
+import retrofit2.HttpException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.update
 
-/** Estado de interfaz de StockScan; los datos de inventario se respaldan mediante Repository + Room. */
-data class PaisContextoUiState(
+/** Estado de la tarjeta meteorológica de StockScan. */
+data class ClimaContextoUiState(
     val cargando: Boolean = false,
-    val pais: PaisExterno? = null,
+    val clima: ClimaActual? = null,
     val error: String? = null
 )
 
 class StockScanViewModel(
     private val repository: StockScanRepository,
-    private val paisesExternos: RestCountriesRepository? = null,
+    private val climaExterno: OpenWeatherRepository? = null,
     private val reportes: com.example.stockscan.repository.ReportesRepository? = null
 ) : ViewModel() {
-    private val _paisContexto = MutableStateFlow(PaisContextoUiState())
-    val paisContexto: StateFlow<PaisContextoUiState> = _paisContexto.asStateFlow()
+    private val _climaContexto = MutableStateFlow(ClimaContextoUiState())
+    val climaContexto: StateFlow<ClimaContextoUiState> = _climaContexto.asStateFlow()
 
-    /** Consulta Chile en REST Countries sin modificar el inventario local ni los microservicios. */
-    fun cargarPaisContexto(recargar: Boolean = false) {
-        val actual = _paisContexto.value
-        if (actual.cargando || (!recargar && actual.pais != null)) return
-        val externo = paisesExternos
-        if (externo == null) {
-            _paisContexto.update { it.copy(error = "La consulta REST Countries no está configurada.") }
+    /** Consulta el clima actual de Santiago mediante OpenWeather, sin modificar el inventario. */
+    fun cargarClimaContexto(recargar: Boolean = false) {
+        val actual = _climaContexto.value
+        if (actual.cargando || (!recargar && actual.clima != null)) return
+        val externo = climaExterno
+        if (externo == null || !externo.configurado) {
+            _climaContexto.update {
+                it.copy(error = "Configura OPENWEATHER_API_KEY en local.properties para consultar el clima.")
+            }
             return
         }
         viewModelScope.launch {
-            _paisContexto.update { it.copy(cargando = true, error = null) }
+            _climaContexto.update { it.copy(cargando = true, error = null) }
             try {
-                val resultado = externo.obtenerChile()
-                _paisContexto.update {
-                    it.copy(
-                        cargando = false,
-                        pais = resultado,
-                        error = if (resultado == null) "REST Countries no devolvió información de Chile." else null
-                    )
-                }
+                val resultado = externo.obtenerSantiago()
+                _climaContexto.update { it.copy(cargando = false, clima = resultado, error = null) }
             } catch (error: kotlinx.coroutines.CancellationException) {
                 throw error
+            } catch (error: HttpException) {
+                val mensaje = when (error.code()) {
+                    401, 403 -> "OpenWeather rechazó la clave. Revisa que sea correcta y esté activa."
+                    429 -> "OpenWeather alcanzó el límite de consultas. Intenta más tarde."
+                    else -> "OpenWeather respondió con error HTTP ${error.code()}."
+                }
+                _climaContexto.update { it.copy(cargando = false, error = mensaje) }
+            } catch (error: IOException) {
+                _climaContexto.update {
+                    it.copy(cargando = false, error = "No se pudo conectar con OpenWeather. Revisa tu conexión.")
+                }
             } catch (error: Exception) {
-                _paisContexto.update {
-                    it.copy(cargando = false, error = "No se pudo consultar REST Countries. Revisa tu conexión.")
+                _climaContexto.update {
+                    it.copy(cargando = false, error = "No se pudo consultar el clima de Santiago.")
                 }
             }
         }

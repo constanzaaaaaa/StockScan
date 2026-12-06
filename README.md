@@ -2,7 +2,7 @@
 
 **Proyecto Android Studio en Kotlin y Jetpack Compose**, basado en los ejemplos de clases y en la documentación del caso DSY1105.
 
-> **Estado:** continuación para las evaluaciones 4 y 5. Android conserva MVVM y Room; se incorporan dos microservicios Spring Boot, Retrofit, consulta externa REST Countries y pruebas. Compilación y cobertura pendientes de validar en el entorno Android.
+> **Estado:** continuación para las evaluaciones 4 y 5. Android conserva MVVM y Room; se incorporan dos microservicios Spring Boot, Retrofit, consulta meteorológica externa OpenWeather y pruebas. Compilación y cobertura pendientes de validar en el entorno Android.
 
 ## Abrir y ejecutar
 
@@ -102,7 +102,7 @@ Los formularios muestran errores debajo del campo correspondiente e iconos de es
 - El servidor utiliza datos ficticios; credenciales de demostración, sin autenticación de producción. Los servicios solo escuchan en localhost.
 - Las fotografías continúan en almacenamiento local; no se sincronizan.
 - El conteo es temporal hasta que se confirma. El servidor guarda stock, movimientos y alertas conjuntamente; se usa una versión para rechazar escrituras obsoletas. El botón Actualizar inventario remoto recupera cambios de otras sesiones al instante sin interrumpir un conteo.
-- REST Countries muestra información pública de Chile (capital, región, subregión y población) en el selector de tiendas. Es informativa y no modifica inventario ni datos de los microservicios propios.
+- OpenWeather muestra el clima actual de Santiago de Chile (condición, temperatura, sensación térmica, humedad y viento) en el selector de tiendas. Es informativa y no modifica inventario ni datos de los microservicios propios. Requiere una clave API configurada localmente; no se publica en GitHub.
 - Los reportes remotos se guardan como históricos en una segunda base H2. No se exportan a Excel/CSV.
 - La compilación, ejecución en emulador, cobertura del 80% y APK firmado deben verificarse antes de entregar.
 
@@ -157,9 +157,24 @@ Abre Android Studio, sincroniza y ejecuta en emulador. La rama de evaluación us
 | GET | /api/auth/profile | 8081 | Consultar perfil de la sesión |
 | PUT | /api/auth/profile | 8081 | Actualizar nombre/correo o contraseña propia |
 | POST | /api/auth/logout | 8081 | Cerrar sesión y revocar token |
-| GET | https://restcountries.com/v3.1/name/Chile?fullText=true&fields=name,capital,region,subregion,population,cca2 | REST Countries | Mostrar capital, región, subregión y población de Chile en el selector de tiendas |
+| GET | https://api.openweathermap.org/data/2.5/weather?lat=-33.4489&lon=-70.6693&appid={API_KEY}&units=metric&lang=es | OpenWeather | Mostrar clima actual de Santiago de Chile en el selector de tiendas |
 
-Documentación de API externa: https://restcountries.com/
+Documentación de API externa: https://openweathermap.org/api/current
+
+### Configurar OpenWeather
+
+1. Crea una cuenta gratuita en [OpenWeather](https://home.openweathermap.org/users/sign_up) y genera una API key desde tu panel.
+2. En Android Studio abre el archivo `local.properties` que ya existe en la raíz del proyecto. **No borres la línea `sdk.dir`**.
+3. Agrega al final, reemplazando el texto de ejemplo por tu clave real:
+
+```properties
+OPENWEATHER_API_KEY=PEGA_AQUI_TU_CLAVE
+```
+
+4. Sincroniza Gradle y vuelve a ejecutar la app. La clave se lee desde `local.properties` y ese archivo está excluido de Git por `.gitignore`; nunca la subas al repositorio.
+5. Si acabas de crear la clave y devuelve 401, espera a que OpenWeather la active y vuelve a intentar.
+
+La clave queda incorporada en el APK de demostración al compilar. No es una protección para una app de producción; para distribución pública habría que consultar OpenWeather desde un backend propio y mantener la clave solo en el servidor.
 
 ### Pruebas de aceptación
 
@@ -168,7 +183,7 @@ Documentación de API externa: https://restcountries.com/
 3. Iniciar sesión con usuario o correo. En **Mi perfil**, modificar nombre/correo y verificar que el rol no se puede editar. Cambiar contraseña solo ingresando la clave actual.
 4. Solicitar recuperación para una cuenta de demostración, usar el código temporal que la API devuelve en este entorno académico y restablecer la contraseña. Confirmar que el token anterior deja de servir y que la clave nueva permite iniciar sesión. La demo no envía correo; el código se entrega explícitamente en pantalla.
 5. Entrar como gerencia GE-001, crear producto sin stock, editarlo y eliminarlo. Reiniciar la app y ver persistencia.
-6. En el selector de tiendas, comprobar que REST Countries muestre el nombre de Chile, su capital, región, subregión y población. Probar también la opción de actualizar y el mensaje de error si no hay conexión.
+6. En el selector de tiendas, comprobar que OpenWeather muestre la condición actual, temperatura, sensación térmica, humedad y viento de Santiago. Probar también la opción de actualizar y el manejo de clave ausente, clave inválida y pérdida de conexión.
 7. Entrar como operador OP-007, seleccionar T-01 y P-001, registrar una entrada de 12: de 8 a 20 en base recién inicializada.
 8. Iniciar conteo; registrar cantidades y revisar diferencias. Antes de confirmar el stock no cambia; confirmar y verificar en historial y servidor.
 9. Como bodega EB-001, declarar reposición y resolver alerta; no aumenta stock.
