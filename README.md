@@ -120,18 +120,17 @@ Integrantes: Valentina Lobos y Constanza (completar apellido y datos según regi
 ### Ejecutar los microservicios
 Requisitos: JDK 17 completo, Maven 3.9+, Android Studio con el SDK/Gradle del proyecto.
 
-Abre dos terminales desde la raíz:
+#### Iniciar todo el backend en Windows
 
-```bash
-cd backend/ms-inventario
-mvn spring-boot:run
+Desde la carpeta raíz del proyecto, ejecuta una sola vez:
+
+```powershell
+.\\backend\\iniciar-backend.bat
 ```
 
-```bash
-cd backend/ms-reportes
-mvn spring-boot:run
-```
+El script abre dos ventanas de terminal y levanta automáticamente ambos microservicios: inventario (puerto 8081) y reportes (puerto 8082). Mantén las dos ventanas abiertas mientras uses StockScan. Para detenerlos, cierra cada ventana o pulsa Ctrl+C en ambas. Requiere JDK 17 y Maven instalados y disponibles en PATH.
 
+Si prefieres iniciarlos manualmente, abre dos terminales y ejecuta `mvn spring-boot:run` desde `backend/ms-inventario` y `backend/ms-reportes`, respectivamente.
 
 El microservicio `ms-reportes` valida el token consultando `GET /api/auth/profile` en `ms-inventario`: una sesión ausente o revocada recibe 401 y los perfiles distintos de `GERENCIAL` reciben 403. La interfaz oculta Reportes a otros perfiles, pero la autorización también se aplica en el servidor.
 
