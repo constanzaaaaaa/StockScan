@@ -1,5 +1,6 @@
 // Configura el módulo Android: Kotlin/Compose, KSP y generación del esquema Room.
 import java.util.Properties
+import java.net.URI
 
 plugins {
     alias(libs.plugins.android.application)
@@ -23,7 +24,7 @@ fun backendUrl(variable: String, fallback: String): String {
         .orElse(stockscanLocalProperties.getProperty(variable, ""))
         .get().trim()
     if (value.isEmpty()) return fallback
-    val uri = java.net.URI(value)
+    val uri = URI(value)
     require(uri.scheme == "https" && uri.host != null && uri.userInfo == null &&
         uri.query == null && uri.fragment == null && (uri.path.isNullOrEmpty() || uri.path == "/")) {
         "$variable debe ser una URL HTTPS de un servicio, sin credenciales ni rutas"
