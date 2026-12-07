@@ -14,13 +14,13 @@ Esta configuración prepara ambos microservicios para nube, pero no acredita que
 El entorno cloud utiliza datos ficticios nuevos en H2. No copiar bases locales con información personal. La clave demo se usa al crear las cuentas por primera vez; cambiar la variable no cambia contraseñas de cuentas que ya existen en el volumen. No borrar el volumen para rotar contraseñas. La recuperación local devuelve el código al cliente y por ello está desactivada en nube; el registro público también está desactivado por defecto. Las cuatro cuentas demo deben utilizarse solo en un entorno académico controlado, con contraseña privada. No es autenticación de producción. Las consultas de inventario sin autenticación contienen datos ficticios.
 
 ## Android en teléfono
-Desde Android Studio, en local.properties de la raíz, añadir los dominios reales:
+La variante release usa por defecto los dominios públicos de Railway del proyecto académico. Para usar otro entorno HTTPS o ejecutar debug contra la nube, configurar ambas propiedades en local.properties de la raíz:
 ```properties
 STOCKSCAN_INVENTARIO_URL=https://DOMINIO_REAL_INVENTARIO/
 STOCKSCAN_REPORTES_URL=https://DOMINIO_REAL_REPORTES/
 ```
 Mantener sdk.dir y OPENWEATHER_API_KEY existentes. No incluir la clave de OpenWeather en GitHub; una API key en BuildConfig se puede extraer del APK, por lo que para producción se debe usar un proxy backend y una clave restringida.
-Sin las dos variables se conserva el emulador local (10.0.2.2). No usar URLs HTTP públicas.
+Sin las dos variables, debug conserva el emulador local (10.0.2.2) y release usa Railway. No usar URLs HTTP públicas. En release, verificar que el login muestra «Backend HTTPS en nube» antes de probar las cuentas.
 
 Sincronizar Gradle y ejecutar en el celular, o generar un APK Release firmado con la misma JKS de entrega mediante Build → Generate Signed App Bundle or APK → APK → release. Para demostrar la nube, apagar los servicios locales, utilizar datos móviles y entrar con OP-007 o GE-001 y la contraseña privada del entorno Railway. Comprobar REMOTO · Spring Boot, consulta de stock, movimiento e historial; con GE-001, generar y consultar reportes. Adjuntar capturas del estado Railway y de la app. Si se utiliza un certificado distinto al APK instalado, Android puede requerir desinstalar la versión previa (se pierden los datos Room locales).
 
