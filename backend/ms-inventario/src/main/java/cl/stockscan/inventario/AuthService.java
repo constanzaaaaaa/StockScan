@@ -5,6 +5,7 @@ import jakarta.transaction.Transactional;
 import org.springframework.context.event.EventListener;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -30,6 +31,13 @@ public class AuthService {
     private static final int DURACION_SESION_SEGUNDOS = 43_200;
     private static final int DURACION_CODIGO_SEGUNDOS = 600;
 
+    @Value("${stockscan.demo.password:Demo-2026}")
+    private String claveDemo = "Demo-2026";
+    @Value("${stockscan.demo.recovery-enabled:true}")
+    private boolean recuperacionDemoHabilitada = true;
+    @Value("${stockscan.demo.registration-enabled:true}")
+    private boolean registroDemoHabilitado = true;
+
     private final UsuarioRepository usuarios;
     private final SecureRandom random = new SecureRandom();
     private final Map<String, Sesion> sesiones = new ConcurrentHashMap<>();
@@ -44,6 +52,9 @@ public class AuthService {
     @EventListener(ApplicationReadyEvent.class)
     @Transactional
     public void inicializarCuentasDemo() {
+        if (!recuperacionDemoHabilitada && (claveDemo.length() < 12 || "Demo-2026".equals(claveDemo))) {
+            throw new IllegalStateException("Configura una clave de demostración privada de al menos 12 caracteres");
+        }
         crearDemoSiFalta("OP-007", "op-007@stockscan.demo", "Operador de prueba", "OPERADOR");
         crearDemoSiFalta("EB-001", "eb-001@stockscan.demo", "Encargado de bodega", "BODEGA");
         crearDemoSiFalta("GE-001", "ge-001@stockscan.demo", "Gerencia de prueba", "GERENCIAL");
@@ -53,12 +64,13 @@ public class AuthService {
     private void crearDemoSiFalta(String username, String email, String nombre, String rol) {
         if (usuarios.findByUsernameIgnoreCase(username).isEmpty()) {
             usuarios.save(new UsuarioEntity("USR-" + UUID.randomUUID(), username, email, nombre,
-                    derivarClave("Demo-2026"), rol));
+                    derivarClave(claveDemo), rol));
         }
     }
 
     @Transactional
     public AuthResponse registrar(RegistroRequest solicitud) {
+        if (!registroDemoHabilitado) error(HttpStatus.FORBIDDEN, "Registro público deshabilitado en esta demo");
         if (solicitud == null) error(HttpStatus.BAD_REQUEST, "Completa los datos de registro");
         String nombre = limpiar(solicitud.nombre());
         String username = limpiar(solicitud.username());
@@ -95,6 +107,7 @@ public class AuthService {
 
     @Transactional
     public RecuperacionResponse solicitarRecuperacion(RecuperacionRequest solicitud) {
+        if (!recuperacionDemoHabilitada) error(HttpStatus.FORBIDDEN, "Recuperación de demostración deshabilitada en nube");
         if (solicitud == null || vacio(solicitud.identificador())) {
             error(HttpStatus.BAD_REQUEST, "Ingresa tu usuario o correo");
         }
@@ -116,6 +129,7 @@ public class AuthService {
 
     @Transactional
     public void restablecerClave(RestablecerRequest solicitud) {
+        if (!recuperacionDemoHabilitada) error(HttpStatus.FORBIDDEN, "Recuperación de demostración deshabilitada en nube");
         if (solicitud == null || vacio(solicitud.identificador()) || vacio(solicitud.codigo())) {
             error(HttpStatus.BAD_REQUEST, "Ingresa usuario/correo y código");
         }

@@ -74,7 +74,10 @@ fun LoginView(navController: NavController, viewModel: StockScanViewModel, authV
             }
         }, habilitado = !auth.cargando)
         if (auth.cargando) LinearProgressIndicator(Modifier.fillMaxWidth())
-        Tarjeta("Cuentas de demostración", "OP-007 · Operador\nEB-001 · Bodega\nGE-001 · Gerencia\nET-001 · Traslados\nContraseña inicial: Demo-2026")
+        val indicacionClave = if (com.example.stockscan.BuildConfig.CLOUD_BACKEND)
+            "Backend HTTPS en nube · Solicita la clave al equipo."
+        else "Contraseña inicial: Demo-2026"
+        Tarjeta("Cuentas de demostración", "OP-007 · Operador\nEB-001 · Bodega\nGE-001 · Gerencia\nET-001 · Traslados\n$indicacionClave")
         TextButton(onClick = { navController.navigate(Destinos.Registro.ruta) }) { Text("Crear una cuenta") }
         TextButton(onClick = { navController.navigate(Destinos.Recuperacion.ruta) }) { Text("Olvidé mi contraseña") }
         Text("DSY1105 · Grupo 6 · Datos de demostración", style = MaterialTheme.typography.labelSmall)

@@ -16,6 +16,26 @@ val stockscanLocalProperties = Properties().apply {
         file.inputStream().use { stream -> this.load(stream) }
     }
 }
+// Las URLs HTTPS de nube se configuran por servicio; sin ellas se mantiene el emulador local.
+fun backendUrl(variable: String, fallback: String): String {
+    val value = providers.gradleProperty(variable)
+        .orElse(providers.environmentVariable(variable))
+        .orElse(stockscanLocalProperties.getProperty(variable, ""))
+        .get().trim()
+    if (value.isEmpty()) return fallback
+    val uri = java.net.URI(value)
+    require(uri.scheme == "https" && uri.host != null && uri.userInfo == null &&
+        uri.query == null && uri.fragment == null && (uri.path.isNullOrEmpty() || uri.path == "/")) {
+        "$variable debe ser una URL HTTPS de un servicio, sin credenciales ni rutas"
+    }
+    return value.trimEnd('/') + "/"
+}
+val inventarioUrl = backendUrl("STOCKSCAN_INVENTARIO_URL", "http://$stockscanHost:8081/")
+val reportesUrl = backendUrl("STOCKSCAN_REPORTES_URL", "http://$stockscanHost:8082/")
+val cloudBackend = inventarioUrl.startsWith("https://") && reportesUrl.startsWith("https://")
+require(inventarioUrl.startsWith("https://") == reportesUrl.startsWith("https://")) {
+    "Configura las dos URLs HTTPS juntas para mantener inventario y reportes en el mismo entorno"
+}
 val openWeatherApiKey = providers.gradleProperty("OPENWEATHER_API_KEY")
     .orElse(providers.environmentVariable("OPENWEATHER_API_KEY"))
     .orElse(stockscanLocalProperties.getProperty("OPENWEATHER_API_KEY", ""))
@@ -35,8 +55,9 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        buildConfigField("String", "INVENTARIO_URL", "\"http://$stockscanHost:8081/\"")
-        buildConfigField("String", "REPORTES_URL", "\"http://$stockscanHost:8082/\"")
+        buildConfigField("String", "INVENTARIO_URL", "\"$inventarioUrl\"")
+        buildConfigField("String", "REPORTES_URL", "\"$reportesUrl\"")
+        buildConfigField("boolean", "CLOUD_BACKEND", cloudBackend.toString())
         buildConfigField("String", "OPENWEATHER_API_KEY", "\"$openWeatherApiKey\"")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

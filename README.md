@@ -99,7 +99,7 @@ Los formularios muestran errores debajo del campo correspondiente e iconos de es
 ## Alcance y limitaciones
 
 - El servidor es la fuente de verdad cuando ambos modos están disponibles. Si no se puede conectar al inicio, la app usa el inventario local Room **independiente**, sin subir ni mezclar datos al servidor automáticamente.
-- El servidor utiliza datos ficticios; credenciales de demostración, sin autenticación de producción. Los servicios solo escuchan en localhost.
+- El servidor utiliza datos ficticios; credenciales de demostración, sin autenticación de producción. En ejecución local los servicios solo escuchan en localhost; el perfil cloud admite Railway con HTTPS. Consulta [la guía de despliegue](docs/DESPLIEGUE_RAILWAY.md).
 - Las fotografías continúan en almacenamiento local; no se sincronizan.
 - El conteo es temporal hasta que se confirma. El servidor guarda stock, movimientos y alertas conjuntamente; se usa una versión para rechazar escrituras obsoletas. El botón Actualizar inventario remoto recupera cambios de otras sesiones al instante sin interrumpir un conteo.
 - OpenWeather muestra el clima actual de Santiago de Chile (condición, temperatura, sensación térmica, humedad y viento) en el selector de tiendas. Es informativa y no modifica inventario ni datos de los microservicios propios. Requiere una clave API configurada localmente; no se publica en GitHub.
