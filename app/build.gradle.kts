@@ -74,6 +74,13 @@ android {
     buildTypes {
         debug { enableUnitTestCoverage = true }
         release {
+            // Release usa Railway por defecto; debug conserva el emulador local.
+            // Las dos URLs HTTPS explícitas tienen prioridad si se configuraron.
+            if (!cloudBackend) {
+                buildConfigField("String", "INVENTARIO_URL", "\"https://ms-inventario-production.up.railway.app/\"")
+                buildConfigField("String", "REPORTES_URL", "\"https://ms-reportes-production-0235a40a.up.railway.app/\"")
+                buildConfigField("boolean", "CLOUD_BACKEND", "true")
+            }
             signingConfig = signingConfigs.getByName("academica")
             optimization {
                 enable = true
